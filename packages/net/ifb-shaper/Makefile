@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=ifb-shaper
 PKG_VERSION:=0.1.2
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -10,7 +10,7 @@ define Package/ifb-shaper
   SECTION:=net
   CATEGORY:=Network
   TITLE:=Per-client HTB traffic shaper (IFB)
-  DEPENDS:=+tc +ip +kmod-ifb
+  DEPENDS:=+tc +ip +kmod-ifb +kmod-sched-cake
   PKGARCH:=all
 endef
 
