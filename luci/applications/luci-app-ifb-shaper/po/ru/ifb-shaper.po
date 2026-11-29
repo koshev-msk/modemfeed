@@ -135,3 +135,9 @@ msgstr "простая очередь, лимит в байтах"
 
 msgid "single queue"
 msgstr "одна очередь"
+
+msgid "Split leaf discipline"
+msgstr "Разделение leaf-дисциплины"
+
+msgid "Set the leaf qdisc separately for download and upload, e.g. to use <code>cake</code> with fairness per host."
+msgstr "Устанавливать leaf qdisc отдельно для загрузки и отдачи. Например, чтобы использовать <code>cake</code> с честным распределением по хостам."
