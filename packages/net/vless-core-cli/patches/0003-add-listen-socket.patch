@@ -1,0 +1,135 @@
+--- a/include/cli_args.h
++++ b/include/cli_args.h
+@@ -5,7 +5,7 @@
+ enum { CORE_CLI_URI_NONE, CORE_CLI_URI_ARGUMENT, CORE_CLI_URI_FD, CORE_CLI_CONNECTION_FD };
+ enum { CORE_CLI_RUN, CORE_CLI_HELP, CORE_CLI_VERSION, CORE_CLI_PATCH_STATUS, CORE_CLI_INSPECT };
+ typedef struct {
+-    const char *uri, *routing, *route_socket, *server_ips, *download_server_ips, *xray_version;
++    const char *uri, *routing, *route_socket, *listen_socket, *server_ips, *download_server_ips, *xray_version;
+     int source, source_fd, listen_port, route_port, connect_timeout, action;
+ } core_cli_args_t;
+ int core_cli_args_parse(int, char *const *, core_cli_args_t *, char *, size_t);
+--- a/src/cli_args.c
++++ b/src/cli_args.c
+@@ -6,7 +6,7 @@
+ #include <openssl/crypto.h>
+ #include "core_log.h"
+ 
+-enum { URI, URI_FD, CONNECTION_FD, LISTEN, ROUTE_PORT, TIMEOUT, ROUTING, ROUTE_SOCKET, IPS, DOWNLOAD_IPS, XRAY_VERSION, HELP, VERSION, PATCH, INSPECT, LOG_LEVEL };
++enum { URI, URI_FD, CONNECTION_FD, LISTEN, ROUTE_PORT, TIMEOUT, ROUTING, ROUTE_SOCKET, IPS, DOWNLOAD_IPS, XRAY_VERSION, HELP, VERSION, PATCH, INSPECT, LOG_LEVEL, LISTEN_SOCKET };
+ typedef struct { const char *name; unsigned id, value, minimum, maximum; } option_t;
+ static const option_t options[]={
+     {"--uri",URI,1,0,0},{"--uri-fd",URI_FD,1,0,INT_MAX},{"--connection-fd",CONNECTION_FD,1,0,INT_MAX},
+@@ -14,6 +14,7 @@
+     {"--connect-timeout-ms",TIMEOUT,1,1,300000},{"--routing",ROUTING,1,0,0},
+     {"--route-control-socket",ROUTE_SOCKET,1,0,0},{"--server-ips",IPS,1,0,0},{"--xray-version",XRAY_VERSION,1,0,0},
+     {"--download-server-ips",DOWNLOAD_IPS,1,0,0},{"--inspect-config",INSPECT,0,0,0},{"--log-level",LOG_LEVEL,1,0,0},
++    {"--listen-socket",LISTEN_SOCKET,1,0,0},
+     {"--help",HELP,0,0,0},{"-h",HELP,0,0,0},{"--version",VERSION,0,0,0},{"-v",VERSION,0,0,0},
+     {"--openssl-patch-status",PATCH,0,0,0}
+ };
+@@ -78,6 +79,7 @@
+             case LOG_LEVEL:
+                 if (vc_log_set_level(value)) return error(message,capacity,"invalid log level (expected debug, info, warning or error)",option->name);
+                 break;
++            case LISTEN_SOCKET: result->listen_socket=value; break;
+         }
+         seen|=1U<<option->id;
+     }
+@@ -86,7 +88,8 @@
+         return 0;
+     }
+     if (!result->action && !result->source) return error(message,capacity,"missing URI source","--uri/--uri-fd/--connection-fd");
+-    if (!result->action && !result->listen_port) return error(message,capacity,"missing startup parameter","--listen-port");
++    if (!result->action && !result->listen_port && !result->listen_socket) return error(message,capacity,"missing startup parameter","--listen-port/--listen-socket");
++    if (!result->action && result->listen_port && result->listen_socket) return error(message,capacity,"conflicting listen options","--listen-socket");
+     return 0;
+ }
+ 
+--- /dev/null
++++ b/src/listen_unix.c
+@@ -0,0 +1,27 @@
++#define _POSIX_C_SOURCE 200809L
++#include <errno.h>
++#include <stddef.h>
++#include <string.h>
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <sys/un.h>
++#include <unistd.h>
++
++/* Bind a Unix stream socket at an absolute path; errno is set on failure. */
++int core_unix_listen_bind(int fd, const char *path) {
++    struct sockaddr_un addr;
++    size_t length = path ? strlen(path) : 0;
++    struct stat st;
++    if (!length || path[0] != '/') { errno = EINVAL; return -1; }
++    if (length >= sizeof(addr.sun_path)) { errno = ENAMETOOLONG; return -1; }
++    if (!lstat(path, &st)) {
++        if (!S_ISSOCK(st.st_mode)) { errno = EEXIST; return -1; }
++        unlink(path);
++    }
++    memset(&addr, 0, sizeof(addr));
++    addr.sun_family = AF_UNIX;
++    memcpy(addr.sun_path, path, length + 1);
++    if (bind(fd, (struct sockaddr *)&addr,
++             (socklen_t)(offsetof(struct sockaddr_un, sun_path) + length + 1)) != 0) return -1;
++    return chmod(path, 0660);
++}
+--- a/src/main.c
++++ b/src/main.c
+@@ -1472,6 +1472,7 @@
+     fprintf(stderr, "  --inspect-config        Validate --uri-fd and print server endpoints without connecting\n");
+     fprintf(stderr, "  --download-server-ips <list> Pre-resolved download-channel addresses\n");
+     fprintf(stderr, "  --listen-port <port>     Local SOCKS5 listen port (127.0.0.1)\n");
++    fprintf(stderr, "  --listen-socket <path>   Local SOCKS5 listen Unix socket (absolute path, instead of --listen-port)\n");
+     fprintf(stderr, "  --connect-timeout-ms <n> Connection budget, 1-300000 ms (default 30000)\n");
+     fprintf(stderr, "  --routing <rules>        Optional Proxy, Direct and Block rules\n");
+     fprintf(stderr, "  --route-control-port <p> Direct-route controller port\n");
+@@ -1673,7 +1674,8 @@
+     }
+     OPENSSL_cleanse(server_ips_storage,sizeof(server_ips_storage));
+ 
+-    int lfd = socket(AF_INET, SOCK_STREAM, 0);
++    const char *listen_socket = arguments.listen_socket;
++    int lfd = socket(listen_socket ? AF_UNIX : AF_INET, SOCK_STREAM, 0);
+     if (lfd < 0) {
+         int error_number = errno;
+         vc_log_error("startup", "socket failed: %s", strerror(error_number));
+@@ -1689,7 +1691,12 @@
+     addr.sin_port = htons((uint16_t)listen_port);
+     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+ 
+-    if (bind(lfd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
++    int core_unix_listen_bind(int, const char *);
++    char listen_label[160];
++    if (listen_socket) snprintf(listen_label, sizeof(listen_label), "unix:%s", listen_socket);
++    else snprintf(listen_label, sizeof(listen_label), "127.0.0.1:%d", listen_port);
++
++    if ((listen_socket ? core_unix_listen_bind(lfd, listen_socket) : bind(lfd, (struct sockaddr *)&addr, sizeof(addr))) != 0) {
+         int error_number = errno;
+         vc_log_error("startup", "bind failed: %s", strerror(error_number));
+         close(lfd);
+@@ -1711,9 +1718,9 @@
+     if (cfg.protocol == CORE_PROTOCOL_VMESS) vc_log_info("core","upstream protocol=vmess");
+     if (cfg.protocol == CORE_PROTOCOL_SHADOWSOCKS) vc_log_info("core","upstream protocol=shadowsocks");
+     if (cfg.protocol == CORE_PROTOCOL_SOCKS5) {
+-        vc_log_info("core", "%s listening on 127.0.0.1:%d (upstream=socks5://%s:%u, auth=%s)",
++        vc_log_info("core", "%s listening on %s (upstream=socks5://%s:%u, auth=%s)",
+                     prog,
+-                    listen_port,
++                    listen_label,
+                     cfg.server_host,
+                     (unsigned)cfg.server_port,
+                     (cfg.socks5_user[0] != '\0' ? "userpass" : "none"));
+@@ -1728,8 +1735,8 @@
+         } else if (cfg.transport_mode == TRANSPORT_HTTPUPGRADE) {
+             transport_label = "httpupgrade";
+         }
+-        vc_log_info("core", "%s listening on 127.0.0.1:%d (server=%s:%u, sni=%s, security=%s, transport=%s, fp=%s)",
+-                    prog, listen_port, cfg.server_host, (unsigned)cfg.server_port,
++        vc_log_info("core", "%s listening on %s (server=%s:%u, sni=%s, security=%s, transport=%s, fp=%s)",
++                    prog, listen_label, cfg.server_host, (unsigned)cfg.server_port,
+                     cfg.sni, cfg.security, transport_label, cfg.fp_name);
+         if ((cfg.transport_mode == TRANSPORT_XHTTP || cfg.transport_mode == TRANSPORT_GRPC) && strcmp(cfg.security, "tls") == 0) {
+             vc_log_info(transport_label, "tls_mode=%s", tls_mode_startup_label(cfg.allow_insecure));

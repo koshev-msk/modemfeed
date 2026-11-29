@@ -49,11 +49,26 @@ return view.extend({
 				return _('Unsupported URI scheme');
 			return true;
 		};
+ 		o = s.option(form.Flag, 'use_socket', _('Use Unix socket'),
+			 _('Listen on a Unix socket instead of a TCP port.'));
+		o.default = o.disabled;
+
 
 		o = s.option(form.Value, 'listen_port', _('SOCKS5 port'),
 			_('Local SOCKS5 listener, binds to 127.0.0.1 only.'));
 		o.datatype = 'port';
 		o.placeholder = '1080';
+		o.depends('use_socket', '0');
+
+		o = s.option(form.Value, 'listen_socket', _('SOCKS5 Unix socket'),
+			_('Absolute path of the Unix socket.'));
+		o.default = '/var/run/vless-core.sock';
+		o.depends('use_socket', '1');
+		o.validate = function(section_id, value) {
+			if (!value || value.charAt(0) !== '/')
+				return _('Absolute path required.');
+			return true;
+		};
 
 		o = s.option(form.Value, 'routing', _('Routing'),
 			_('Optional. Format: <code>ENABLED;DEFAULT;LAN;action,type,value;...</code><br />' +
