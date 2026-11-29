@@ -13,6 +13,8 @@ proto_h2s_init_config() {
 
         proto_config_add_array "ipaddr:list(string)"
         proto_config_add_array "gateway:list(string)"
+	proto_config_add_boolean use_socket
+	proto_config_add_string socket
 	proto_config_add_string server
 	proto_config_add_int port
 	proto_config_add_string username
@@ -36,13 +38,15 @@ h2s_yaml_quote() {
 
 proto_h2s_setup() {
 	local interface="$1"
-	local server port username password
+	local server port username password use_socket socket
 	local udp mtu log_level mark tcp_fast_open
 	local ipaddrs gateways a ad m g src4
 	local config i
 
 	json_get_values ipaddrs ipaddr
 	json_get_values gateways gateway
+	json_get_var use_socket use_socket
+	json_get_var socket socket
 	json_get_var server server
 	json_get_var port port
 	json_get_var username username
@@ -69,22 +73,32 @@ proto_h2s_setup() {
 			;;
 	esac
 
-	[ -n "$server" ] || {
-		proto_notify_error "$interface" SERVER_MISSING
-		return 1
-	}
+	if [ "$use_socket" = "1" ]; then
+		case "$socket" in
+			/*) port=0 ;;
+			*)
+				proto_notify_error "$interface" INVALID_SOCKET
+				return 1
+				;;
+		esac
+	else
+		[ -n "$server" ] || {
+			proto_notify_error "$interface" SERVER_MISSING
+			return 1
+		}
 
-	case "$port" in
-		""|*[!0-9]*)
+		case "$port" in
+			""|*[!0-9]*)
+				proto_notify_error "$interface" INVALID_PORT
+				return 1
+				;;
+		esac
+
+		[ "$port" -ge 1 ] && [ "$port" -le 65535 ] || {
 			proto_notify_error "$interface" INVALID_PORT
 			return 1
-			;;
-	esac
-
-	[ "$port" -ge 1 ] && [ "$port" -le 65535 ] || {
-		proto_notify_error "$interface" INVALID_PORT
-		return 1
-	}
+		}
+	fi
 
 	if [ -n "$username" ] && [ -z "$password" ] ||
 	   [ -z "$username" ] && [ -n "$password" ]; then

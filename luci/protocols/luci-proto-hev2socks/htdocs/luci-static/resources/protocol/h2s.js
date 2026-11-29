@@ -34,12 +34,32 @@ return network.registerProtocol('h2s', {
 	renderFormOptions: function(s) {
 		var dev = this.getL3Device() || this.getDevice(), o;
 
+		o = s.taboption('general', form.Flag, 'use_socket', _('Use Unix socket'),
+			_('Connect to the SOCKS5 server through a Unix domain socket instead of TCP'));
+		o.default = o.disabled;
+		o.rmempty = false;
+
+		o = s.taboption('general', form.Value, 'socket', _('SOCKS5 socket path'),
+			_('Absolute path to the Unix socket of the SOCKS5 server'));
+		o.depends('use_socket', '1');
+		o.placeholder = '/var/run/vless-core.sock';
+		o.rmempty = false;
+		o.validate = function(section_id, value) {
+			if (value == null || value == '')
+				return _('Socket path is required');
+			if (value.charAt(0) != '/')
+				return _('Socket path must be absolute');
+			return true;
+		};
+
 		o = s.taboption('general', form.Value, 'server', _('SOCKS5 server'),
 			_('IP address or hostname of the SOCKS5 server'));
+		o.depends('use_socket', '0');
 		o.datatype = 'or(host,ipaddr)';
 		o.rmempty = false;
 
 		o = s.taboption('general', form.Value, 'port', _('SOCKS5 port'));
+		o.depends('use_socket', '0');
 		o.datatype = 'port';
 		o.placeholder = '1080';
 		o.rmempty = false;
