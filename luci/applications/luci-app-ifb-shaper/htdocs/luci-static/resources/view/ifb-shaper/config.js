@@ -109,6 +109,40 @@ const RateValue = form.Value.extend({
 	}
 });
 
+/* ready-made leaf qdiscs for the drop-downs (any other value can be typed);
+ * cake needs kmod-sched-cake */
+const LEAF_COMMON = [
+	[ 'fq_codel limit 1024 flows 128', _('default, per flow') ],
+	[ 'fq_codel limit 256 flows 64', _('low memory') ],
+	[ 'fq_codel limit 512 flows 256 noecn', _('no ECN') ],
+	[ 'fq_codel limit 1024 flows 128 target 5ms interval 100ms memory_limit 4Mb', _('explicit timings, 4 MB limit') ],
+	[ 'cake besteffort flows', _('cake, per flow') ],
+	[ 'cake besteffort triple-isolate', _('cake, per host and per flow') ],
+	[ 'codel limit 1000 target 5ms interval 100ms', _('single queue') ],
+	[ 'pie limit 1000', _('single queue') ],
+	[ 'sfq perturb 10', _('per flow') ],
+	[ 'pfifo limit 1000', _('plain queue') ],
+	[ 'bfifo limit 65536', _('plain queue, limit in bytes') ],
+	[ 'none', _('no leaf qdisc') ]
+];
+
+/* the host is the destination for download and the source for upload */
+const LEAF_DOWN = [
+	[ 'cake besteffort dual-dsthost', _('cake, fair per host') ],
+	[ 'cake diffserv4 dual-dsthost', _('cake, per host, DSCP tins') ],
+	[ 'cake besteffort dual-dsthost nat', _('cake, per host behind NAT') ]
+];
+
+const LEAF_UP = [
+	[ 'cake besteffort dual-srchost', _('cake, fair per host') ],
+	[ 'cake diffserv4 dual-srchost', _('cake, per host, DSCP tins') ],
+	[ 'cake besteffort dual-srchost nat', _('cake, per host behind NAT') ]
+];
+
+function addLeafChoices(o, extra) {
+	extra.concat(LEAF_COMMON).forEach(c => o.value(c[0], `${c[0]} (${c[1]})`));
+}
+
 return view.extend({
 	load: function() {
 		return uci.load('ifb-shaper');
@@ -187,19 +221,37 @@ return view.extend({
 		o.placeholder = '15Mbit';
 		o.modalonly = true;
 
+		o = s.option(form.Flag, 'leaf_split', _('Split leaf discipline'),
+			_('Set the leaf qdisc separately for download and upload, e.g. to use <code>cake</code> with fairness per host.'));
+		o.modalonly = true;
+
+		/* not stored in UCI: checked when a per-direction qdisc is set */
+		o.load = function(section_id) {
+			return (uci.get('ifb-shaper', section_id, 'leaf_qdisc_down') ||
+			        uci.get('ifb-shaper', section_id, 'leaf_qdisc_up')) ? this.enabled : this.disabled;
+		};
+		o.write = function() {};
+		o.remove = function() {};
+
 		o = s.option(form.Value, 'leaf_qdisc', _('Leaf qdisc'),
-			_('tc arguments of the qdisc attached to every client sub-class, or <code>none</code>. Used for both directions unless overridden below.'));
+			_('tc arguments of the qdisc attached to every client sub-class, or <code>none</code>. Used for both download and upload.'));
 		o.placeholder = 'fq_codel limit 1024 flows 128';
+		addLeafChoices(o, []);
+		o.depends('leaf_split', '0');
 		o.modalonly = true;
 
 		o = s.option(form.Value, 'leaf_qdisc_down', _('Leaf qdisc, download'),
-			_('Overrides the leaf qdisc for download, e.g. <code>cake besteffort dual-dsthost</code> (needs kmod-sched-cake).'));
-		o.placeholder = _('same as Leaf qdisc');
+			_('tc arguments of the qdisc for download, or <code>none</code>. Empty means the default. <code>cake</code> needs kmod-sched-cake.'));
+		o.placeholder = 'fq_codel limit 1024 flows 128';
+		addLeafChoices(o, LEAF_DOWN);
+		o.depends('leaf_split', '1');
 		o.modalonly = true;
 
 		o = s.option(form.Value, 'leaf_qdisc_up', _('Leaf qdisc, upload'),
-			_('Overrides the leaf qdisc for upload, e.g. <code>cake besteffort dual-srchost</code> (needs kmod-sched-cake).'));
-		o.placeholder = _('same as Leaf qdisc');
+			_('tc arguments of the qdisc for upload, or <code>none</code>. Empty means the default. <code>cake</code> needs kmod-sched-cake.'));
+		o.placeholder = 'fq_codel limit 1024 flows 128';
+		addLeafChoices(o, LEAF_UP);
+		o.depends('leaf_split', '1');
 		o.modalonly = true;
 
 		/* clients */
