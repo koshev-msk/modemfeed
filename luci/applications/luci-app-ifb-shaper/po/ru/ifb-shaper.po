@@ -93,3 +93,45 @@ msgstr "Отдача: общая"
 
 msgid "tc arguments of the qdisc attached to every client sub-class, or <code>none</code>."
 msgstr "Аргументы tc для qdisc, который вешается на каждый подкласс клиента, либо <code>none</code>."
+
+msgid "cake, fair per host"
+msgstr "cake, поровну между хостами"
+
+msgid "cake, per flow"
+msgstr "cake, по потокам"
+
+msgid "cake, per host and per flow"
+msgstr "cake, по хостам и по потокам"
+
+msgid "cake, per host behind NAT"
+msgstr "cake, по хостам за NAT"
+
+msgid "cake, per host, DSCP tins"
+msgstr "cake, по хостам, очереди по DSCP"
+
+msgid "default, per flow"
+msgstr "по умолчанию, по потокам"
+
+msgid "explicit timings, 4 MB limit"
+msgstr "явные тайминги, лимит 4 МБ"
+
+msgid "low memory"
+msgstr "экономия памяти"
+
+msgid "no ECN"
+msgstr "без ECN"
+
+msgid "no leaf qdisc"
+msgstr "без листового qdisc"
+
+msgid "per flow"
+msgstr "по потокам"
+
+msgid "plain queue"
+msgstr "простая очередь"
+
+msgid "plain queue, limit in bytes"
+msgstr "простая очередь, лимит в байтах"
+
+msgid "single queue"
+msgstr "одна очередь"
