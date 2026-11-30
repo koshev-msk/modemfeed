@@ -2,6 +2,7 @@
 'require view';
 'require form';
 'require rpc';
+'require uci';
 
 var callServiceList = rpc.declare({
 	object: 'service',
@@ -57,16 +58,26 @@ return view.extend({
 		o.default = o.disabled;
 		o.modalonly = true;
 
+		o = s.option(form.DummyValue, '_listen', _('Listen'));
+		o.modalonly = false;
+		o.cfgvalue = function(section_id) {
+			if (uci.get('vless-core', section_id, 'use_socket') == '1')
+				return uci.get('vless-core', section_id, 'listen_socket') ||
+					'/var/run/vless-core-' + section_id + '.sock';
+			return '127.0.0.1:' + (uci.get('vless-core', section_id, 'listen_port') || '1080');
+		};
+
 		o = s.option(form.Value, 'listen_port', _('SOCKS5 port'),
 			_('Local SOCKS5 listener, binds to 127.0.0.1 only.'));
 		o.datatype = 'port';
 		o.placeholder = '1080';
+		o.modalonly = true;
 		o.depends('use_socket', '0');
 
 		o = s.option(form.Value, 'listen_socket', _('SOCKS5 Unix socket'),
 			_('Absolute path of the Unix socket.'));
 		o.cfgvalue = function(section_id) {
-			return this.super('cfgvalue', [ section_id ]) ||
+			return uci.get('vless-core', section_id, 'listen_socket') ||
 				'/var/run/vless-core-' + section_id + '.sock';
 		};
 		o.depends('use_socket', '1');
@@ -75,6 +86,7 @@ return view.extend({
 				return _('Absolute path required.');
 			return true;
 		};
+		o.modalonly = true;
 
 		o = s.option(form.Value, 'routing', _('Routing'),
 			_('Optional. Format: <code>ENABLED;DEFAULT;LAN;action,type,value;...</code><br />' +
