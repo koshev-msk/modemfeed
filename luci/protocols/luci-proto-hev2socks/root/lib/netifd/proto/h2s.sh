@@ -24,6 +24,12 @@ proto_h2s_init_config() {
 	proto_config_add_string log_level
 	proto_config_add_int mark
 	proto_config_add_boolean tcp_fast_open
+	proto_config_add_boolean mapdns
+	proto_config_add_string mapdns_address
+	proto_config_add_int mapdns_port
+	proto_config_add_string mapdns_network
+	proto_config_add_string mapdns_netmask
+	proto_config_add_int mapdns_cache_size
 
 	proto_config_add_defaults
 }
@@ -40,6 +46,8 @@ proto_h2s_setup() {
 	local interface="$1"
 	local server port username password use_socket socket
 	local udp mtu log_level mark tcp_fast_open
+	local mapdns mapdns_address mapdns_port mapdns_network
+	local mapdns_netmask mapdns_cache_size
 	local ipaddrs gateways a ad m g src4
 	local config i
 
@@ -56,6 +64,12 @@ proto_h2s_setup() {
 	json_get_var log_level log_level
 	json_get_var mark mark
 	json_get_var tcp_fast_open tcp_fast_open
+	json_get_var mapdns mapdns
+	json_get_var mapdns_address mapdns_address
+	json_get_var mapdns_port mapdns_port
+	json_get_var mapdns_network mapdns_network
+	json_get_var mapdns_netmask mapdns_netmask
+	json_get_var mapdns_cache_size mapdns_cache_size
 
 	local ipaddr_type
 	json_get_type ipaddr_type ipaddr
@@ -123,6 +137,28 @@ proto_h2s_setup() {
 			;;
 	esac
 
+	if [ "$mapdns" = "1" ]; then
+		[ -n "$mapdns_address" ] || mapdns_address="198.18.0.2"
+		[ -n "$mapdns_port" ] || mapdns_port=53
+		[ -n "$mapdns_network" ] || mapdns_network="100.64.0.0"
+		[ -n "$mapdns_netmask" ] || mapdns_netmask="255.192.0.0"
+		[ -n "$mapdns_cache_size" ] || mapdns_cache_size=10000
+
+		case "$mapdns_address$mapdns_network$mapdns_netmask" in
+			*[!0-9.]*)
+				proto_notify_error "$interface" INVALID_MAPDNS
+				return 1
+				;;
+		esac
+
+		case "$mapdns_port$mapdns_cache_size" in
+			*[!0-9]*)
+				proto_notify_error "$interface" INVALID_MAPDNS
+				return 1
+				;;
+		esac
+	fi
+
 	[ -n "$log_level" ] || log_level="warn"
 	case "$log_level" in
 		debug|info|warn|error) ;;
@@ -171,6 +207,15 @@ EOF
 
 		if [ "$tcp_fast_open" = "1" ]; then
 			printf '  tcp-fastopen: true\n'
+		fi
+
+		if [ "$mapdns" = "1" ]; then
+			printf '\nmapdns:\n'
+			printf '  address: %s\n' "$mapdns_address"
+			printf '  port: %s\n' "$mapdns_port"
+			printf '  network: %s\n' "$mapdns_network"
+			printf '  netmask: %s\n' "$mapdns_netmask"
+			printf '  cache-size: %s\n' "$mapdns_cache_size"
 		fi
 
 		cat <<EOF

@@ -100,6 +100,44 @@ return network.registerProtocol('h2s', {
 		o = s.taboption('advanced', form.Flag, 'tcp_fast_open', _('TCP Fast Open'));
 		o.rmempty = true;
 
+		o = s.taboption('advanced', form.Flag, 'mapdns', _('Enable MapDNS'),
+			_('Built-in DNS server that answers with addresses from a private pool and maps them back to domain names'));
+		o.default = o.disabled;
+		o.rmempty = false;
+
+		o = s.taboption('advanced', form.Value, 'mapdns_address', _('MapDNS address'),
+			_('Address of the MapDNS server, must be routed through the tunnel'));
+		o.depends('mapdns', '1');
+		o.datatype = 'ip4addr("nomask")';
+		o.placeholder = '198.18.0.2';
+		o.rmempty = false;
+
+		o = s.taboption('advanced', form.Value, 'mapdns_port', _('MapDNS port'));
+		o.depends('mapdns', '1');
+		o.datatype = 'port';
+		o.placeholder = '53';
+		o.rmempty = false;
+
+		o = s.taboption('advanced', form.Value, 'mapdns_network', _('MapDNS network'),
+			_('Start of the address pool handed out by MapDNS'));
+		o.depends('mapdns', '1');
+		o.datatype = 'ip4addr("nomask")';
+		o.placeholder = '100.64.0.0';
+		o.rmempty = false;
+
+		o = s.taboption('advanced', form.Value, 'mapdns_netmask', _('MapDNS netmask'));
+		o.depends('mapdns', '1');
+		o.datatype = 'ip4addr("nomask")';
+		o.placeholder = '255.192.0.0';
+		o.rmempty = false;
+
+		o = s.taboption('advanced', form.Value, 'mapdns_cache_size', _('MapDNS cache size'),
+			_('Maximum number of mapped domain names'));
+		o.depends('mapdns', '1');
+		o.datatype = 'uinteger';
+		o.placeholder = '10000';
+		o.rmempty = false;
+
 		o = s.taboption('advanced', form.ListValue, 'log_level', _('Log level'));
 		o.value('debug', _('Debug'));
 		o.value('info', _('Info'));
