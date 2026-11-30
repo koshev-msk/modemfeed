@@ -1,0 +1,33 @@
+From 9a47396f18f379543f85714b52096cb18220cb61 Mon Sep 17 00:00:00 2001
+From: koshev-msk <shevlakov@132lan.ru>
+Date: Mon, 30 Nov 2026 09:54:26 +0000
+Subject: [PATCH] socks: reply 0.0.0.0:0 when the bound address is not an IP
+
+With a Unix socket parent (or -iunix: for UDP ASSOCIATE) getsockname()
+returns an AF_UNIX address. The SOCKS5 reply was built from it as an
+IPv6 address with a 108 byte sun_path, so the client got a 114 byte
+reply and read the tail as payload (curl: Received HTTP/0.9 when not
+allowed). Report 0.0.0.0:0 for any address which is not AF_INET/AF_INET6.
+---
+ src/socks.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/socks.c b/src/socks.c
+index 3eebb95..adfedc4 100644
+--- a/src/socks.c
++++ b/src/socks.c
+@@ -293,6 +293,11 @@ CLEANRET:
+ 		*SAPORT(&sin) = port;
+ 	    }
+ 	}    
++	if(*SAFAMILY(&sin) != AF_INET && *SAFAMILY(&sin) != AF_INET6){
++		/* no IP address to report (Unix socket): reply with 0.0.0.0:0 */
++		memset(&sin, 0, sizeof(sin));
++		*SAFAMILY(&sin) = AF_INET;
++	}
+ #if SOCKSTRACE > 0
+ myinet_ntop(*SAFAMILY(&sin), SAADDR(&sin), tracebuf, SASIZE(&sin));
+ fprintf(stderr, "Sending confirmation to client with code %d for %s with %s:%hu\n",
+-- 
+2.43.0
+
