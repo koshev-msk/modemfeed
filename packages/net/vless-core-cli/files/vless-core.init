@@ -8,38 +8,36 @@ PROG=/usr/bin/vless-core
 CONF=vless-core
 
 start_service() {
-	local enabled use_socket uri listen_port listen_socket routing tls_mode loglevel
+	local cfg="$1"
+	local enabled uri listen_port routing tls_mode loglevel
 
-	config_load "$CONF"
-	config_get_bool enabled main enabled 0
+	config_get_bool enabled "$cfg" enabled 0
 	[ "$enabled" -eq 1 ] || return 0
 
-	config_get uri main uri
-	config_get listen_port main listen_port 1080
-	config_get_bool use_socket main use_socket 0
-	config_get listen_socket main listen_socket /var/run/vless-core.sock
-	config_get routing main routing
-	config_get tls_mode main tls_mode strict
+	config_get uri "$cfg" uri
+	config_get listen_port "$cfg" listen_port 1080
+	config_get routing "$cfg" routing
+	config_get tls_mode "$cfg" tls_mode strict
 
 	[ -n "$uri" ] || {
-		logger -t vless-core "uri is not set"
+		logger -t vless-core ""$cfg" uri is not set"
 		return 1
 	}
 
-	procd_open_instance
-	procd_set_param command "$PROG" --uri "$uri"
-	if [ "$use_socket" -eq "1" ]; then
-		procd_append_param command --listen-socket "$listen_socket"
-	else
-		procd_append_param command --listen-port "$listen_port"
-	fi
+	procd_open_instance "$cfg"
+	procd_set_param command "$PROG" --uri "$uri" --listen-port "$listen_port"
 	[ -n "$routing" ] && procd_append_param command --routing "$routing"
 	[ -n "$loglevel" ] && procd_append_param command --log-level "$loglevel"
 	procd_set_param env VLESS_TLS_MODE="$tls_mode"
 	procd_set_param respawn
 	procd_set_param stdout 1
 	procd_set_param stderr 1
-	procd_close_instance
+	procd_close_instance "$cfg"
+}
+
+start_service() {
+	config_load "$CONF"
+	config_foreach start_instance vless-core
 }
 
 service_triggers() {
