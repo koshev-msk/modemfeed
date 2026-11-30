@@ -89,7 +89,10 @@ proto_h2s_setup() {
 
 	if [ "$use_socket" = "1" ]; then
 		case "$socket" in
-			/*) port=0 ;;
+			/*)
+				port=0
+				server=$socket
+				;;
 			*)
 				proto_notify_error "$interface" INVALID_SOCKET
 				return 1
