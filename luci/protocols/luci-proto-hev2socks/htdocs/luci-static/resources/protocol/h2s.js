@@ -105,30 +105,18 @@ return network.registerProtocol('h2s', {
 		o.default = o.disabled;
 		o.rmempty = false;
 
-		o = s.taboption('advanced', form.Value, 'mapdns_address', _('MapDNS address'),
-			_('Address of the MapDNS server, must be routed through the tunnel'));
+		o = s.taboption('advanced', form.Value, 'mapdns_listen', _('MapDNS address:port'),
+			_('Address and port of the MapDNS server, must be routed through the tunnel'));
 		o.depends('mapdns', '1');
-		o.datatype = 'ip4addr("nomask")';
-		o.placeholder = '198.18.0.2';
-		o.rmempty = false;
-
-		o = s.taboption('advanced', form.Value, 'mapdns_port', _('MapDNS port'));
-		o.depends('mapdns', '1');
-		o.datatype = 'port';
-		o.placeholder = '53';
+		o.datatype = 'ip4addrport';
+		o.placeholder = '198.18.0.2:53';
 		o.rmempty = false;
 
 		o = s.taboption('advanced', form.Value, 'mapdns_network', _('MapDNS network'),
-			_('Start of the address pool handed out by MapDNS'));
+			_('Address pool handed out by MapDNS, CIDR notation'));
 		o.depends('mapdns', '1');
-		o.datatype = 'ip4addr("nomask")';
-		o.placeholder = '100.64.0.0';
-		o.rmempty = false;
-
-		o = s.taboption('advanced', form.Value, 'mapdns_netmask', _('MapDNS netmask'));
-		o.depends('mapdns', '1');
-		o.datatype = 'ip4addr("nomask")';
-		o.placeholder = '255.192.0.0';
+		o.datatype = 'cidr4';
+		o.placeholder = '100.64.0.0/10';
 		o.rmempty = false;
 
 		o = s.taboption('advanced', form.Value, 'mapdns_cache_size', _('MapDNS cache size'),
