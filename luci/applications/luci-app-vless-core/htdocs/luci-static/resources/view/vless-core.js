@@ -81,6 +81,7 @@ return view.extend({
 				'/var/run/vless-core-' + section_id + '.sock';
 		};
 		o.depends('use_socket', '1');
+		o.forcewrite = true;
 		o.validate = function(section_id, value) {
 			if (!value || value.charAt(0) !== '/')
 				return _('Absolute path required.');
