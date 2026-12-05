@@ -1,0 +1,12 @@
+#!/bin/sh
+
+# the single entry of the first versions became the Dark-Modern palette
+uci -q delete luci.themes.Dashboard
+
+uci set luci.themes.DashboardDarkModern=/luci-static/dashboard
+uci set luci.themes.DashboardDarkClassic=/luci-static/dashboard-dark-classic
+uci set luci.themes.DashboardLightGreen=/luci-static/dashboard-light-green
+uci set luci.themes.DashboardLightBlue=/luci-static/dashboard-light-blue
+uci commit luci
+
+exit 0

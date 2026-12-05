@@ -1,0 +1,197 @@
+/*
+ * LuCI Dashboard Theme: palettes.
+ *
+ * header.ut picks the palette by the name of the theme directory (the same
+ * symlink trick as luci-theme-bootstrap) and sets data-palette and
+ * data-darkmode on <html>. Every palette defines the same set of --ds-*
+ * tokens, the rest of the theme only uses the tokens and the stock
+ * bootstrap variables. A new palette is one more block in this file.
+ *
+ *   --ds-page-bg      page background (any background value)
+ *   --ds-card         card background       --ds-card-border   card border
+ *   --ds-card-shadow  card shadow
+ *   --ds-field        controls background   --ds-field-border  controls border
+ *   --ds-header-bg    top bar               --ds-sidebar-bg    sidebar bar
+ *   --ds-surface      flyouts, dialogs      --ds-shadow(-lg)   their shadows
+ *   --ds-overlay      dim layer behind dialogs
+ *   --ds-hover        hover background      --ds-row-hover     table row hover
+ *   --ds-kbd, --ds-chip  small neutral chips
+ *   --ds-port-bg, --ds-port-fill   port tiles
+ *   --ds-scrollbar    scrollbar thumb
+ *   --ds-c-*          memory donut colours
+ *   --ds-heading      section headings
+ *   --ds-primary-rgb, --ds-warn-rgb   accent colours as r, g, b
+ */
+
+/* Dark-Modern: the default look */
+:root[data-palette="dark-modern"] {
+	--background-color-h: 226;
+	--background-color-s: 32%;
+	--background-color-l: 11%;
+	--text-color-h: 220;
+	--text-color-s: 25%;
+	--text-color-l: 96%;
+	--border-color-h: 226;
+	--border-color-s: 25%;
+
+	--primary-color-high: #3b82f6;
+	--primary-color-medium: #2f6df6;
+	--primary-color-low: #8db4ff;
+	--on-primary-color: #fff;
+
+	--ds-primary-rgb: 59, 130, 246;
+	--ds-warn-rgb: 239, 189, 11;
+
+	--ds-page-bg:
+		radial-gradient(ellipse 60% 50% at 0% 0%, #2b1a63 0%, transparent 70%),
+		radial-gradient(ellipse 60% 50% at 100% 100%, #0e2a5c 0%, transparent 70%),
+		#0b0e1b;
+	--ds-card: rgba(255, 255, 255, .04);
+	--ds-card-border: rgba(255, 255, 255, .07);
+	--ds-card-shadow: none;
+	--ds-field: rgba(255, 255, 255, .05);
+	--ds-field-border: rgba(255, 255, 255, .1);
+	--ds-header-bg: rgba(11, 14, 27, .65);
+	--ds-sidebar-bg: rgba(20, 24, 42, .88);
+	--ds-surface: rgba(20, 24, 42, .97);
+	--ds-shadow: 0 10px 40px rgba(0, 0, 0, .45);
+	--ds-shadow-lg: 0 20px 60px rgba(0, 0, 0, .6);
+	--ds-overlay: rgba(0, 0, 0, .55);
+	--ds-hover: rgba(255, 255, 255, .07);
+	--ds-row-hover: rgba(255, 255, 255, .03);
+	--ds-kbd: rgba(255, 255, 255, .08);
+	--ds-chip: rgba(255, 255, 255, .12);
+	--ds-port-bg: rgba(255, 255, 255, .03);
+	--ds-port-fill: rgba(255, 255, 255, .05);
+	--ds-scrollbar: rgba(255, 255, 255, .2);
+	--ds-c-buffered: #8b5cf6;
+	--ds-c-cached: #14b8a6;
+	--ds-c-free: rgba(255, 255, 255, .1);
+	--ds-c-free-dot: rgba(255, 255, 255, .25);
+	--ds-heading: var(--text-color-highest);
+}
+
+/* Dark-Classic: the dark palette of luci-theme-bootstrap, the base variables are its own */
+:root[data-palette="dark-classic"] {
+	--ds-primary-rgb: 77, 161, 192;
+	--ds-warn-rgb: 166, 148, 97;
+
+	--ds-page-bg: var(--background-color-high);
+	--ds-card: var(--background-color-medium);
+	--ds-card-border: var(--border-color-low);
+	--ds-card-shadow: none;
+	--ds-field: var(--background-color-low);
+	--ds-field-border: var(--border-color-medium);
+	--ds-header-bg: var(--background-color-high);
+	--ds-sidebar-bg: var(--background-color-medium);
+	--ds-surface: var(--background-color-medium);
+	--ds-shadow: 0 8px 28px rgba(0, 0, 0, .5);
+	--ds-shadow-lg: 0 16px 48px rgba(0, 0, 0, .6);
+	--ds-overlay: rgba(0, 0, 0, .6);
+	--ds-hover: rgba(255, 255, 255, .07);
+	--ds-row-hover: rgba(255, 255, 255, .03);
+	--ds-kbd: rgba(255, 255, 255, .08);
+	--ds-chip: rgba(255, 255, 255, .12);
+	--ds-port-bg: rgba(255, 255, 255, .03);
+	--ds-port-fill: rgba(255, 255, 255, .05);
+	--ds-scrollbar: rgba(255, 255, 255, .2);
+	--ds-c-buffered: #8b5cf6;
+	--ds-c-cached: #14b8a6;
+	--ds-c-free: rgba(255, 255, 255, .1);
+	--ds-c-free-dot: rgba(255, 255, 255, .25);
+	--ds-heading: var(--text-color-highest);
+}
+
+/* Light-Blue: light grey-blue, after luci-theme-lightblue */
+:root[data-palette="light-blue"] {
+	--background-color-h: 214;
+	--background-color-s: 24%;
+	--background-color-l: 100%;
+	--text-color-h: 214;
+	--text-color-s: 14%;
+	--text-color-l: 8%;
+
+	--primary-color-high: #1976d2;
+	--primary-color-medium: #1564c0;
+	--primary-color-low: #0d46a1;
+	--on-primary-color: #fff;
+
+	--ds-primary-rgb: 25, 118, 210;
+	--ds-warn-rgb: 232, 160, 0;
+
+	--ds-page-bg: linear-gradient(160deg, #f1f4f8 0%, #e4eaf1 100%);
+	--ds-card: #fff;
+	--ds-card-border: #d7dfe8;
+	--ds-card-shadow: 0 1px 3px rgba(31, 66, 135, .08);
+	--ds-field: #f4f7fa;
+	--ds-field-border: #c9d3de;
+	--ds-header-bg: rgba(241, 244, 248, .85);
+	--ds-sidebar-bg: rgba(255, 255, 255, .92);
+	--ds-surface: #fff;
+	--ds-shadow: 0 8px 28px rgba(31, 66, 135, .14);
+	--ds-shadow-lg: 0 16px 48px rgba(31, 66, 135, .22);
+	--ds-overlay: rgba(20, 32, 52, .4);
+	--ds-hover: rgba(25, 118, 210, .09);
+	--ds-row-hover: rgba(25, 118, 210, .05);
+	--ds-kbd: rgba(0, 0, 0, .06);
+	--ds-chip: rgba(0, 0, 0, .08);
+	--ds-port-bg: #f6f8fb;
+	--ds-port-fill: rgba(0, 0, 0, .04);
+	--ds-scrollbar: rgba(0, 0, 0, .25);
+	--ds-c-buffered: #7c3aed;
+	--ds-c-cached: #0d9488;
+	--ds-c-free: rgba(0, 0, 0, .09);
+	--ds-c-free-dot: rgba(0, 0, 0, .2);
+	--ds-heading: #49729e;
+}
+
+/* Light-Green: light grey-green, after luci-theme-merona */
+:root[data-palette="light-green"] {
+	--background-color-h: 135;
+	--background-color-s: 12%;
+	--background-color-l: 100%;
+	--text-color-h: 135;
+	--text-color-s: 10%;
+	--text-color-l: 8%;
+
+	--primary-color-high: #2e7d32;
+	--primary-color-medium: #388e3c;
+	--primary-color-low: #1b5e20;
+	--on-primary-color: #fff;
+
+	--success-color-high-rgb: 76, 175, 80;
+	--success-color-medium: #4caf50;
+	--success-color-low: #388e3c;
+
+	--warn-color-high: #ff9800;
+	--warn-color-medium: #ffa726;
+	--warn-color-low: #ffb74d;
+
+	--ds-primary-rgb: 46, 125, 50;
+	--ds-warn-rgb: 255, 152, 0;
+
+	--ds-page-bg: linear-gradient(160deg, #f2f6f1 0%, #e3ebe2 100%);
+	--ds-card: #fff;
+	--ds-card-border: #d6e0d4;
+	--ds-card-shadow: 0 1px 3px rgba(27, 94, 32, .08);
+	--ds-field: #f5f8f4;
+	--ds-field-border: #c8d5c5;
+	--ds-header-bg: rgba(242, 246, 241, .85);
+	--ds-sidebar-bg: rgba(255, 255, 255, .92);
+	--ds-surface: #fff;
+	--ds-shadow: 0 8px 28px rgba(27, 94, 32, .14);
+	--ds-shadow-lg: 0 16px 48px rgba(27, 94, 32, .22);
+	--ds-overlay: rgba(20, 40, 24, .4);
+	--ds-hover: rgba(46, 125, 50, .09);
+	--ds-row-hover: rgba(46, 125, 50, .05);
+	--ds-kbd: rgba(0, 0, 0, .06);
+	--ds-chip: rgba(0, 0, 0, .08);
+	--ds-port-bg: #f6f9f5;
+	--ds-port-fill: rgba(0, 0, 0, .04);
+	--ds-scrollbar: rgba(0, 0, 0, .25);
+	--ds-c-buffered: #8e24aa;
+	--ds-c-cached: #00897b;
+	--ds-c-free: rgba(0, 0, 0, .09);
+	--ds-c-free-dot: rgba(0, 0, 0, .2);
+	--ds-heading: #2e7d32;
+}

@@ -1,0 +1,136 @@
+/*
+ * LuCI Dashboard Theme: flat icons.
+ *
+ * The stock icons of luci-base (resources/icons/*.svg) are <img> elements
+ * created by the LuCI scripts, so the files cannot be swapped from a theme.
+ * Instead every known icon is matched by its src: the original picture is
+ * pushed out of the (clipped) image box with object-position, and the box
+ * paints a flat icon through a mask in a colour taken from the variables
+ * below. A new palette only needs the variables, a new shape only needs
+ * its --ds-shape-* line.
+ */
+
+:root {
+	/* interface, device and wireless icons */
+	--ds-ico-on: var(--primary-color-high);
+	--ds-ico-off: var(--text-color-low);
+
+	/* switch ports */
+	--ds-ico-up: rgb(var(--success-color-high-rgb));
+	--ds-ico-down: var(--text-color-low);
+	--ds-ico-pse: rgb(var(--ds-warn-rgb));
+
+	/* signal strength */
+	--ds-sig-bad: rgb(var(--error-color-high-rgb));
+	--ds-sig-mid: rgb(var(--ds-warn-rgb));
+	--ds-sig-good: rgb(var(--success-color-high-rgb));
+}
+
+/* shapes, 24x24 stroke icons */
+:root {
+	--ds-shape-ethernet: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3v3H8v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/><path d='M8 8v4M12 8v4M16 8v4'/></svg>");
+	--ds-shape-port: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3v3H8v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/><path d='M8 8v4M12 8v4M16 8v4'/></svg>");
+	--ds-shape-port-pse: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3v3H8v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/><path d='M13 7.5l-3 4h4l-3 4'/></svg>");
+	--ds-shape-bridge: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='9' width='6' height='6' rx='1'/><rect x='16' y='9' width='6' height='6' rx='1'/><path d='M8 12h8'/></svg>");
+	--ds-shape-vlan: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'/><polyline points='2 17 12 22 22 17'/><polyline points='2 12 12 17 22 12'/></svg>");
+	--ds-shape-vrf: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='6' cy='5' r='2.5'/><circle cx='18' cy='5' r='2.5'/><circle cx='12' cy='19' r='2.5'/><path d='M6 7.5V12h12V7.5M12 12v4.5'/></svg>");
+	--ds-shape-switch: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='7' width='20' height='10' rx='2'/><path d='M6 11v2M10 11v2M14 11v2M18 11v2'/></svg>");
+	--ds-shape-alias: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 4v8a4 4 0 0 0 4 4h8'/><path d='M14 12l4 4-4 4'/></svg>");
+	--ds-shape-tunnel: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 21V12a9 9 0 0 1 18 0v9'/><path d='M8 21v-8a4 4 0 0 1 8 0v8'/></svg>");
+	--ds-shape-wireguard: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/><circle cx='12' cy='10' r='2'/><path d='M12 12v3'/></svg>");
+	--ds-shape-wifi: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12.55a11 11 0 0 1 14.08 0'/><path d='M1.42 9a16 16 0 0 1 21.16 0'/><path d='M8.53 16.11a6 6 0 0 1 6.95 0'/><path d='M12 20h.01'/></svg>");
+	--ds-shape-sig0: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 19v-2' stroke-width='3' stroke-opacity='.25'/><path d='M9 19v-5' stroke-width='3' stroke-opacity='.25'/><path d='M14 19v-9' stroke-width='3' stroke-opacity='.25'/><path d='M19 19V5' stroke-width='3' stroke-opacity='.25'/></svg>");
+	--ds-shape-sig1: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 19v-2' stroke-width='3'/><path d='M9 19v-5' stroke-width='3' stroke-opacity='.25'/><path d='M14 19v-9' stroke-width='3' stroke-opacity='.25'/><path d='M19 19V5' stroke-width='3' stroke-opacity='.25'/></svg>");
+	--ds-shape-sig2: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 19v-2' stroke-width='3'/><path d='M9 19v-5' stroke-width='3'/><path d='M14 19v-9' stroke-width='3' stroke-opacity='.25'/><path d='M19 19V5' stroke-width='3' stroke-opacity='.25'/></svg>");
+	--ds-shape-sig3: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 19v-2' stroke-width='3'/><path d='M9 19v-5' stroke-width='3'/><path d='M14 19v-9' stroke-width='3'/><path d='M19 19V5' stroke-width='3' stroke-opacity='.25'/></svg>");
+	--ds-shape-sig4: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 19v-2' stroke-width='3'/><path d='M9 19v-5' stroke-width='3'/><path d='M14 19v-9' stroke-width='3'/><path d='M19 19V5' stroke-width='3'/></svg>");
+	--ds-shape-signone: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 19v-2' stroke-width='3' stroke-opacity='.25'/><path d='M9 19v-5' stroke-width='3' stroke-opacity='.25'/><path d='M14 19v-9' stroke-width='3' stroke-opacity='.25'/><path d='M19 19V5' stroke-width='3' stroke-opacity='.25'/><path d='M3 3l18 18'/></svg>");
+}
+
+/* common box: hide the stock picture, paint the flat icon */
+img[src$="/icons/ethernet.svg"],
+img[src$="/icons/ethernet_disabled.svg"],
+img[src$="/icons/bridge.svg"],
+img[src$="/icons/bridge_disabled.svg"],
+img[src$="/icons/vlan.svg"],
+img[src$="/icons/vlan_disabled.svg"],
+img[src$="/icons/vrf.svg"],
+img[src$="/icons/vrf_disabled.svg"],
+img[src$="/icons/switch.svg"],
+img[src$="/icons/switch_disabled.svg"],
+img[src$="/icons/alias.svg"],
+img[src$="/icons/alias_disabled.svg"],
+img[src$="/icons/tunnel.svg"],
+img[src$="/icons/tunnel_disabled.svg"],
+img[src$="/icons/wireguard.svg"],
+img[src$="/icons/wireguard_disabled.svg"],
+img[src$="/icons/wifi.svg"],
+img[src$="/icons/wifi_disabled.svg"],
+img[src$="/icons/port_up.svg"],
+img[src$="/icons/port_down.svg"],
+img[src$="/icons/port_pse_up.svg"],
+img[src$="/icons/port_pse_down.svg"],
+img[src$="/icons/signal-none.svg"],
+img[src$="/icons/signal-000-000.svg"],
+img[src$="/icons/signal-000-025.svg"],
+img[src$="/icons/signal-025-050.svg"],
+img[src$="/icons/signal-050-075.svg"],
+img[src$="/icons/signal-075-100.svg"] {
+	object-fit: none;
+	object-position: -9999px 0;
+	background-color: var(--ds-ico, var(--ds-ico-on));
+	-webkit-mask: var(--ds-shape) center / 78% no-repeat;
+	mask: var(--ds-shape) center / 78% no-repeat;
+}
+
+/* shape and colour per stock icon */
+img[src$="/icons/ethernet.svg"] { --ds-shape: var(--ds-shape-ethernet); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/ethernet_disabled.svg"] { --ds-shape: var(--ds-shape-ethernet); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/bridge.svg"] { --ds-shape: var(--ds-shape-bridge); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/bridge_disabled.svg"] { --ds-shape: var(--ds-shape-bridge); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/vlan.svg"] { --ds-shape: var(--ds-shape-vlan); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/vlan_disabled.svg"] { --ds-shape: var(--ds-shape-vlan); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/vrf.svg"] { --ds-shape: var(--ds-shape-vrf); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/vrf_disabled.svg"] { --ds-shape: var(--ds-shape-vrf); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/switch.svg"] { --ds-shape: var(--ds-shape-switch); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/switch_disabled.svg"] { --ds-shape: var(--ds-shape-switch); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/alias.svg"] { --ds-shape: var(--ds-shape-alias); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/alias_disabled.svg"] { --ds-shape: var(--ds-shape-alias); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/tunnel.svg"] { --ds-shape: var(--ds-shape-tunnel); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/tunnel_disabled.svg"] { --ds-shape: var(--ds-shape-tunnel); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/wireguard.svg"] { --ds-shape: var(--ds-shape-wireguard); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/wireguard_disabled.svg"] { --ds-shape: var(--ds-shape-wireguard); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/wifi.svg"] { --ds-shape: var(--ds-shape-wifi); --ds-ico: var(--ds-ico-on); }
+img[src$="/icons/wifi_disabled.svg"] { --ds-shape: var(--ds-shape-wifi); --ds-ico: var(--ds-ico-off); }
+img[src$="/icons/port_up.svg"] { --ds-shape: var(--ds-shape-port); --ds-ico: var(--ds-ico-up); }
+img[src$="/icons/port_down.svg"] { --ds-shape: var(--ds-shape-port); --ds-ico: var(--ds-ico-down); }
+img[src$="/icons/port_pse_up.svg"] { --ds-shape: var(--ds-shape-port-pse); --ds-ico: var(--ds-ico-pse); }
+img[src$="/icons/port_pse_down.svg"] { --ds-shape: var(--ds-shape-port-pse); --ds-ico: var(--ds-ico-down); }
+img[src$="/icons/signal-none.svg"] { --ds-shape: var(--ds-shape-signone); --ds-ico: var(--ds-sig-bad); }
+img[src$="/icons/signal-000-000.svg"] { --ds-shape: var(--ds-shape-sig0); --ds-ico: var(--ds-sig-bad); }
+img[src$="/icons/signal-000-025.svg"] { --ds-shape: var(--ds-shape-sig1); --ds-ico: var(--ds-sig-bad); }
+img[src$="/icons/signal-025-050.svg"] { --ds-shape: var(--ds-shape-sig2); --ds-ico: var(--ds-sig-mid); }
+img[src$="/icons/signal-050-075.svg"] { --ds-shape: var(--ds-shape-sig3); --ds-ico: var(--ds-sig-good); }
+img[src$="/icons/signal-075-100.svg"] { --ds-shape: var(--ds-shape-sig4); --ds-ico: var(--ds-sig-good); }
+
+/* Icons of the bootstrap stylesheet (redefined where bootstrap defines them) */
+
+/* checkbox tick and radio dot */
+input[type="checkbox"]:checked::after,
+input[type="radio"]:checked::after {
+	--checkmark-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M4.5 10.5l3.7 3.7 7.3-8'/></svg>");
+}
+
+input[type="radio"]:checked:after {
+	--checkmark-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><circle cx='10' cy='10' r='5'/></svg>");
+}
+
+/* help mark in front of option descriptions */
+.cbi-value-description:not(:empty)::before {
+	--help-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4'/><path d='M12 17.5h.01'/></svg>");
+}
+
+/* busy spinner */
+.spinning::before {
+	--spinner-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='black' stroke-width='2.5' stroke-linecap='round' fill='none'><circle cx='10' cy='10' r='8' stroke-opacity='.3'/><path d='M10 2a8 8 0 0 1 8 8'><animateTransform attributeName='transform' type='rotate' dur='1s' from='0 10 10' to='360 10 10' repeatCount='indefinite'/></path></svg>");
+}

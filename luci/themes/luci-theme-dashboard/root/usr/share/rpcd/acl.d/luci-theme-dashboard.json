@@ -1,0 +1,15 @@
+{
+	"luci-theme-dashboard": {
+		"description": "Grant access to the client connection info of the dashboard theme",
+		"read": {
+			"file": {
+				"/proc/net/arp": [ "read" ],
+				"/proc/*/net/arp": [ "read" ]
+			},
+			"ubus": {
+				"file": [ "read" ],
+				"iwinfo": [ "assoclist" ]
+			}
+		}
+	}
+}

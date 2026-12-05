@@ -1,0 +1,1110 @@
+/*
+ * LuCI Dashboard Theme
+ * Layered over luci-theme-bootstrap (cascade.css is loaded first).
+ * Licensed under the Apache License 2.0.
+ */
+
+:root {
+	--ds-radius: 16px;
+	--ds-sidebar-w: 96px;
+}
+
+/* Layout */
+body {
+	background: var(--ds-page-bg);
+	background-attachment: fixed;
+	padding: 0 24px;
+}
+
+body:has(#sidebar) {
+	padding-left: calc(var(--ds-sidebar-w) + 24px);
+}
+
+.container {
+	max-width: 1200px;
+}
+
+/* Top bar */
+header {
+	width: 100%;
+	max-width: 1200px;
+	margin: 0 auto 24px auto;
+	padding: 18px 0 14px;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	background: var(--ds-header-bg);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+	box-shadow: none;
+	border-bottom: 1px solid var(--ds-card-border);
+}
+
+header .page-title {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+
+/* menu-dashboard.js sets this when the title does not fit next to the controls */
+header.ds-compact .page-title {
+	display: none;
+}
+
+header .page-title h1 {
+	margin: 0;
+	font-size: 17px;
+	line-height: 22px;
+	font-weight: 700;
+	color: var(--text-color-highest);
+}
+
+header .page-title small {
+	display: block;
+	font-size: 12px;
+	color: var(--text-color-medium);
+}
+
+header .pull-right {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	max-width: 100%;
+	margin-left: auto;
+}
+
+/* Top bar controls: one look for the Wireless block, search, indicators, Live and logout */
+.ds-wifi,
+.ds-search-btn,
+.ds-live,
+.ds-logout,
+header [data-indicator] {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	box-sizing: border-box;
+	height: 34px;
+	margin: 0;
+	padding: 0 12px;
+	border: 1px solid var(--ds-card-border);
+	border-radius: 10px;
+	background: var(--ds-field);
+	color: var(--text-color-high);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1;
+	text-transform: none;
+	text-decoration: none;
+}
+
+/* Wireless indicator in the top bar */
+.ds-wifi {
+	--ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.55a11 11 0 0 1 14.08 0'/%3E%3Cpath d='M1.42 9a16 16 0 0 1 21.16 0'/%3E%3Cpath d='M8.53 16.11a6 6 0 0 1 6.95 0'/%3E%3Cpath d='M12 20h.01'/%3E%3C/svg%3E");
+}
+
+.ds-wifi[hidden] {
+	display: none;
+}
+
+.ds-wifi::before {
+	content: '';
+	width: 18px;
+	height: 18px;
+	background: currentColor;
+	-webkit-mask: var(--ic) center / contain no-repeat;
+	mask: var(--ic) center / contain no-repeat;
+}
+
+.ds-wifi:hover {
+	background: var(--ds-hover);
+	color: var(--text-color-highest);
+	text-decoration: none;
+}
+
+.ds-wifi-bands {
+	display: inline-flex;
+	gap: 6px;
+}
+
+.ds-band {
+	padding: 0 7px;
+	border-radius: 5px;
+	background: rgb(var(--success-color-high-rgb));
+	color: #fff;
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 18px;
+}
+
+.ds-band.off {
+	background: var(--ds-chip);
+	color: var(--text-color-medium);
+}
+
+.ds-search-btn {
+	min-width: 220px;
+	justify-content: space-between;
+	cursor: pointer;
+}
+
+.ds-search-btn kbd {
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: var(--ds-kbd);
+	font: 11px/16px var(--font-sans);
+}
+
+.ds-live {
+	cursor: pointer;
+}
+
+.ds-live[hidden] {
+	display: none;
+}
+
+.ds-live i {
+	--dot: var(--success-color-high);
+}
+
+.ds-live.off {
+	color: var(--text-color-medium);
+}
+
+.ds-live.off i {
+	--dot: var(--text-color-low);
+}
+
+/* status dots: the Live pill and the dot of the modeminfo indicator (a coloured "●" glyph) */
+.ds-live i,
+header [data-indicator] > span[style*="text-stroke"]::before {
+	content: '';
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--dot, currentColor);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot, currentColor) 22%, transparent);
+}
+
+header [data-indicator] > span[style*="text-stroke"] {
+	font-size: 0;
+}
+
+/* the Live pill replaces the stock refresh indicator in the top bar */
+#indicators [data-indicator="poll-status"] {
+	display: none;
+}
+
+.ds-logout {
+	--ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'/%3E%3C/svg%3E");
+	justify-content: center;
+	width: 34px;
+	padding: 0;
+}
+
+.ds-logout::before {
+	content: '';
+	width: 18px;
+	height: 18px;
+	background: currentColor;
+	-webkit-mask: var(--ic) center / contain no-repeat;
+	mask: var(--ic) center / contain no-repeat;
+}
+
+.ds-logout:hover {
+	color: var(--error-color-high);
+	text-decoration: none;
+}
+
+#indicators {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+
+/* header indicators (unsaved changes, battery, ...) in the look of the other controls */
+header [data-indicator] {
+	--ds-ind-rgb: 160, 174, 200;
+}
+
+header [data-indicator][data-style="active"],
+header [data-indicator][data-style="warning"],
+header [data-indicator][data-style="error"] {
+	background: rgba(var(--ds-ind-rgb), .14);
+	border-color: rgba(var(--ds-ind-rgb), .4);
+	color: var(--text-color-high);
+}
+
+header [data-indicator][data-style="active"] {
+	--ds-ind-rgb: var(--ds-primary-rgb);
+}
+
+header [data-indicator][data-style="warning"] {
+	--ds-ind-rgb: var(--ds-warn-rgb);
+}
+
+header [data-indicator][data-style="error"] {
+	--ds-ind-rgb: var(--error-color-high-rgb);
+}
+
+/* an indicator with its own status dot (modeminfo) shows the state by the dot and keeps
+   the neutral fill and border of the other controls */
+header [data-indicator]:has(> span[style*="text-stroke"]) {
+	--ds-ind-rgb: 160, 174, 200;
+	background: var(--ds-field);
+	border-color: var(--ds-card-border);
+}
+
+header [data-indicator][data-clickable]:hover {
+	background: rgba(var(--ds-ind-rgb), .24);
+}
+
+/* Sidebar */
+#sidebar {
+	position: fixed;
+	left: 12px;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 850;
+	width: calc(var(--ds-sidebar-w) - 12px);
+	padding: 8px;
+	border-radius: 26px;
+	background: var(--ds-sidebar-bg);
+	border: 1px solid var(--ds-card-border);
+	-webkit-backdrop-filter: blur(14px);
+	backdrop-filter: blur(14px);
+	box-shadow: var(--ds-shadow);
+}
+
+#sidebar .nav {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	float: none;
+}
+
+#sidebar .nav > li {
+	position: relative;
+	float: none;
+}
+
+#sidebar .nav > li > a {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 5px;
+	padding: 11px 2px 9px;
+	border-radius: 16px;
+	color: var(--text-color-medium);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 12px;
+	text-align: center;
+	text-shadow: none;
+	background: none;
+}
+
+#sidebar .nav > li > a::before {
+	content: '';
+	width: 24px;
+	height: 24px;
+	background: currentColor;
+	-webkit-mask: var(--ic) center / contain no-repeat;
+	mask: var(--ic) center / contain no-repeat;
+}
+
+#sidebar .nav > li > a::after {
+	display: none;
+}
+
+#sidebar .nav > li > a:hover,
+#sidebar .nav > li.open > a {
+	background: var(--ds-hover);
+	color: var(--text-color-highest);
+	text-decoration: none;
+}
+
+#sidebar .nav > li.active > a {
+	background: var(--primary-color-medium);
+	color: #fff;
+}
+
+#sidebar .nav .dropdown-menu {
+	display: none;
+	position: absolute;
+	top: 0;
+	left: calc(100% + 14px);
+	right: auto;
+	bottom: auto;
+	float: none;
+	min-width: 220px;
+	margin: 0;
+	padding: 8px;
+	list-style: none;
+	border-radius: var(--ds-radius);
+	border: 1px solid var(--ds-card-border);
+	background: var(--ds-surface);
+	box-shadow: var(--ds-shadow);
+}
+
+#sidebar .nav .dropdown-menu::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: -16px;
+	width: 16px;
+}
+
+#sidebar .nav > li:hover > .dropdown-menu,
+#sidebar .nav > li.open > .dropdown-menu {
+	display: block;
+}
+
+#sidebar .nav .dropdown-menu li {
+	float: none;
+}
+
+#sidebar .nav .dropdown-menu li a {
+	display: block;
+	padding: 8px 12px;
+	border-radius: 10px;
+	color: var(--text-color-high);
+	text-shadow: none;
+	white-space: nowrap;
+	background: none;
+}
+
+#sidebar .nav .dropdown-menu li a:hover {
+	background: var(--ds-hover);
+	text-decoration: none;
+}
+
+#sidebar .nav .dropdown-menu li.active a {
+	background: rgba(var(--ds-primary-rgb), .2);
+	color: var(--primary-color-low);
+}
+
+/* Cards */
+.cbi-section {
+	margin-bottom: 20px;
+	padding: 20px 22px;
+	background: var(--ds-card);
+	border: 1px solid var(--ds-card-border);
+	border-radius: var(--ds-radius);
+	box-shadow: var(--ds-card-shadow);
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+}
+
+.cbi-section .cbi-section,
+.cbi-value > .cbi-section {
+	margin: 0;
+	padding: 0;
+	background: none;
+	border: 0;
+	border-radius: 0;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+.cbi-section > h3,
+.cbi-section > legend,
+.cbi-section .cbi-title h3 {
+	margin-top: 0;
+	color: var(--ds-heading);
+}
+
+/* Controls */
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="email"],
+input[type="url"],
+input[type="search"],
+select,
+textarea,
+.cbi-dropdown {
+	background-color: var(--ds-field);
+	border: 1px solid var(--ds-field-border);
+	border-radius: 10px;
+}
+
+/* flat buttons and form surfaces: bootstrap paints them with gradients */
+.btn,
+.cbi-button {
+	--default-btn-background: var(--ds-field);
+	border-radius: 10px;
+}
+
+.btn.primary,
+.cbi-button-action.important,
+.cbi-page-actions .cbi-button-apply,
+.cbi-section-actions .cbi-button-edit {
+	background: var(--primary-color-medium);
+	border-color: var(--primary-color-high);
+}
+
+.cbi-button-positive.important,
+.cbi-page-actions .cbi-button-save {
+	background: var(--success-color-medium);
+	border-color: var(--success-color-high);
+}
+
+.cbi-button-negative.important {
+	background: var(--error-color-medium);
+	border-color: var(--error-color-high);
+}
+
+.btn.primary:hover,
+.cbi-button-action.important:hover,
+.cbi-page-actions .cbi-button-apply:hover,
+.cbi-section-actions .cbi-button-edit:hover,
+.cbi-button-positive.important:hover,
+.cbi-page-actions .cbi-button-save:hover,
+.cbi-button-negative.important:hover {
+	filter: brightness(1.08);
+}
+
+.cbi-select,
+.cbi-select::before,
+.cbi-dropdown:not(.btn):not(.cbi-button),
+input[type="radio"]::before,
+.ifacebox,
+.ifacebadge {
+	background: var(--ds-field);
+}
+
+.breadcrumb {
+	background: none;
+}
+
+/* the focus glow follows the accent of the palette */
+.item:hover::after,
+.btn:hover, .btn:focus,
+.cbi-button:hover, .cbi-button:focus,
+.cbi-select.focus,
+.cbi-dropdown:focus, .cbi-dropdown[open],
+.cbi-dynlist > .item:focus,
+input[type="checkbox"]:focus::before,
+input[type="radio"]:focus::before,
+input:focus, button:hover, textarea:focus, select:focus {
+	--focus-color-rgb: var(--ds-primary-rgb);
+}
+
+.tabs,
+.cbi-tabmenu {
+	border-bottom-color: var(--ds-card-border);
+}
+
+.tabs > li > a,
+.cbi-tabmenu > li > a {
+	border-radius: 10px 10px 0 0;
+}
+
+.table .tr:hover .td,
+.table .tr:hover .th {
+	background-color: var(--ds-row-hover);
+}
+
+
+/* System messages and dialogs */
+.alert-message {
+	--ds-msg-rgb: var(--ds-warn-rgb);
+}
+
+.alert-message.error,
+.alert-message.danger {
+	--ds-msg-rgb: var(--error-color-high-rgb);
+}
+
+.alert-message.success {
+	--ds-msg-rgb: var(--success-color-high-rgb);
+}
+
+.alert-message.info {
+	--ds-msg-rgb: var(--ds-primary-rgb);
+}
+
+.alert-message.notice {
+	--ds-msg-rgb: 160, 174, 200;
+}
+
+.alert-message,
+.alert-message.danger,
+.alert-message.error,
+.alert-message.success,
+.alert-message.info,
+.alert-message.notice,
+.alert-message.warning {
+	margin-bottom: 16px;
+	padding: 12px 16px;
+	color: var(--text-color-highest);
+	background: rgba(var(--ds-msg-rgb), .12);
+	border: 1px solid rgba(var(--ds-msg-rgb), .35);
+	border-radius: 12px;
+	box-shadow: inset 3px 0 0 rgb(var(--ds-msg-rgb));
+}
+
+.modal.alert-message {
+	background: none;
+	border: 0;
+	box-shadow: none;
+}
+
+.cbi-section-error {
+	margin-bottom: 16px;
+	padding: 12px 16px;
+	background: rgba(var(--error-color-high-rgb), .12);
+	border: 1px solid rgba(var(--error-color-high-rgb), .35);
+	border-radius: 12px;
+}
+
+.cbi-section-error ul li {
+	color: var(--error-color-high);
+}
+
+#modal_overlay {
+	background: var(--ds-overlay);
+	-webkit-backdrop-filter: blur(4px);
+	backdrop-filter: blur(4px);
+}
+
+#modal_overlay > .modal {
+	padding: 20px 22px 12px;
+	background: var(--ds-surface);
+	border: 1px solid var(--ds-card-border);
+	border-radius: 18px;
+	box-shadow: var(--ds-shadow-lg);
+}
+
+/* Labels (Hide/Show toggles, package state badges, ...) */
+.label {
+	--ds-lbl-rgb: 160, 174, 200;
+}
+
+.label.notice,
+.label.important {
+	--ds-lbl-rgb: var(--ds-primary-rgb);
+}
+
+.label.warning {
+	--ds-lbl-rgb: var(--ds-warn-rgb);
+}
+
+.label.success {
+	--ds-lbl-rgb: var(--success-color-high-rgb);
+}
+
+.label.danger {
+	--ds-lbl-rgb: var(--error-color-high-rgb);
+}
+
+.label,
+.label.important,
+.label.notice,
+.label.warning,
+.label.success,
+.label.danger {
+	display: inline-block;
+	padding: 2px 9px;
+	border: 1px solid rgba(var(--ds-lbl-rgb), .35);
+	border-radius: 7px;
+	background: rgba(var(--ds-lbl-rgb), .14);
+	color: var(--text-color-highest);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.5;
+	text-transform: none;
+}
+
+.label[data-clickable] {
+	cursor: pointer;
+}
+
+/* the Hide/Show toggle sits in a flex title and would be stretched to its height */
+.cbi-title h3 > .label {
+	align-self: center;
+}
+
+.label[data-clickable]:hover,
+a.label:hover {
+	background: rgba(var(--ds-lbl-rgb), .26);
+}
+
+a.label:link,
+a.label:visited {
+	color: var(--text-color-highest);
+}
+
+/* Footer */
+footer {
+	padding-left: 0;
+	padding-right: 0;
+	max-width: 1200px;
+	width: 100%;
+	margin-left: auto;
+	margin-right: auto;
+	border-top-color: var(--ds-card-border);
+}
+
+/* Status overview */
+.ds-hidden {
+	display: none !important;
+}
+
+.ds-net-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 20px;
+}
+
+.ds-up-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 12px;
+}
+
+.ds-up-head strong {
+	color: var(--text-color-medium);
+}
+
+.ds-up-ip {
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 26px;
+	text-align: right;
+	color: var(--text-color-highest);
+}
+
+.ds-up-rates {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 8px;
+	color: var(--text-color-medium);
+}
+
+.ds-graph {
+	margin-top: 8px;
+}
+
+.ds-graph svg {
+	display: block;
+	width: 100%;
+	height: 60px;
+}
+
+.ds-g-area {
+	fill: var(--primary-color-high);
+	opacity: .15;
+}
+
+.ds-g-down,
+.ds-g-up {
+	fill: none;
+	vector-effect: non-scaling-stroke;
+}
+
+.ds-g-down {
+	stroke: var(--primary-color-high);
+	stroke-width: 2;
+}
+
+.ds-g-up {
+	stroke: var(--text-color-medium);
+	stroke-width: 1.5;
+	stroke-dasharray: 4 3;
+}
+
+.ds-g-idle {
+	stroke: var(--text-color-medium);
+	opacity: .4;
+	vector-effect: non-scaling-stroke;
+}
+
+.ds-conn {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin-top: 16px;
+	color: var(--text-color-medium);
+}
+
+.ds-conn .cbi-progressbar {
+	flex: 1;
+}
+
+/* Memory card */
+.ds-mem-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 32px;
+}
+
+.ds-mem-col > h4,
+.ds-pl-col > h4 {
+	margin: 0 0 12px;
+	font-weight: 600;
+	color: var(--text-color-medium);
+}
+
+.ds-mem-body {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 24px;
+}
+
+.ds-donut-wrap {
+	position: relative;
+	flex: none;
+	width: 160px;
+	height: 160px;
+}
+
+.ds-donut {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.ds-seg {
+	fill: none;
+	stroke-width: 14;
+}
+
+.ds-seg-used { stroke: var(--primary-color-high); }
+.ds-seg-buffered { stroke: var(--ds-c-buffered); }
+.ds-seg-cached { stroke: var(--ds-c-cached); }
+.ds-seg-free { stroke: var(--ds-c-free); }
+
+.ds-donut-total {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 18px;
+	font-weight: 700;
+	color: var(--text-color-highest);
+}
+
+.ds-legend {
+	flex: 1;
+	min-width: 170px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ds-legend li {
+	display: grid;
+	grid-template-columns: 10px 1fr auto 44px;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 0;
+}
+
+.ds-legend em {
+	font-style: normal;
+	text-align: right;
+	color: var(--text-color-medium);
+}
+
+.ds-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+}
+
+.ds-dot-used { background: var(--primary-color-high); }
+.ds-dot-buffered { background: var(--ds-c-buffered); }
+.ds-dot-cached { background: var(--ds-c-cached); }
+.ds-dot-free { background: var(--ds-c-free-dot); }
+
+@media screen and (max-width: 854px) {
+	.ds-mem-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* Ports and DHCP card */
+.ds-via {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	margin-left: 8px;
+	vertical-align: -2px;
+	background: var(--text-color-medium);
+	-webkit-mask: var(--ic) center / contain no-repeat;
+	mask: var(--ic) center / contain no-repeat;
+}
+
+.ds-via-wifi { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.55a11 11 0 0 1 14.08 0'/%3E%3Cpath d='M1.42 9a16 16 0 0 1 21.16 0'/%3E%3Cpath d='M8.53 16.11a6 6 0 0 1 6.95 0'/%3E%3Cpath d='M12 20h.01'/%3E%3C/svg%3E"); }
+.ds-via-wired { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='20' height='14' rx='2'/%3E%3Cpath d='M8 21h8M12 17v4'/%3E%3C/svg%3E"); }
+
+.ds-pl-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 32px;
+}
+
+.ds-scroll {
+	max-height: 360px;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--ds-scrollbar) transparent;
+}
+
+@media screen and (min-width: 855px) {
+	.ds-pl-two {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	/* the leases never make the row taller than the ports column, they scroll instead */
+	.ds-pl-two > .ds-pl-dhcp {
+		display: flex;
+		flex-direction: column;
+		contain: size;
+	}
+
+	.ds-pl-two > .ds-pl-dhcp > .ds-scroll {
+		flex: 1 1 0;
+		min-height: 0;
+		max-height: none;
+	}
+}
+
+.ds-ports {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+	gap: 12px;
+}
+
+.ds-port {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 4px;
+	background: var(--ds-port-bg);
+	border: 1px solid var(--ds-card-border);
+	border-radius: 12px;
+}
+
+.ds-port-name {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-color-medium);
+}
+
+.ds-port-ico svg {
+	display: block;
+	width: 44px;
+	height: 38px;
+}
+
+.ds-port-body {
+	fill: var(--ds-port-fill);
+	stroke: var(--text-color-low);
+	stroke-width: 2;
+}
+
+.ds-port-pins {
+	fill: none;
+	stroke: var(--text-color-low);
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+
+.ds-port.up .ds-port-body {
+	fill: rgba(var(--success-color-high-rgb), .18);
+	stroke: rgb(var(--success-color-high-rgb));
+}
+
+.ds-port.up .ds-port-pins {
+	stroke: rgb(var(--success-color-high-rgb));
+}
+
+.ds-port.up.half .ds-port-body {
+	fill: rgba(var(--ds-warn-rgb), .18);
+	stroke: rgb(var(--ds-warn-rgb));
+}
+
+.ds-port.up.half .ds-port-pins {
+	stroke: rgb(var(--ds-warn-rgb));
+}
+
+.ds-port.half .ds-port-speed {
+	color: rgb(var(--ds-warn-rgb));
+}
+
+.ds-port-speed {
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+	color: var(--text-color-highest);
+}
+
+.ds-port.down .ds-port-speed {
+	font-weight: 400;
+	color: var(--text-color-medium);
+}
+
+/* Ctrl+K search */
+#ds-search {
+	position: fixed;
+	inset: 0;
+	z-index: 950;
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	padding-top: 12vh;
+	background: var(--ds-overlay);
+	-webkit-backdrop-filter: blur(4px);
+	backdrop-filter: blur(4px);
+}
+
+#ds-search[hidden] {
+	display: none;
+}
+
+.ds-search-box {
+	width: min(560px, calc(100vw - 32px));
+	padding: 10px;
+	border-radius: 18px;
+	border: 1px solid var(--ds-card-border);
+	background: var(--ds-surface);
+	box-shadow: var(--ds-shadow-lg);
+}
+
+.ds-search-box input {
+	width: 100%;
+	height: 42px;
+	margin: 0 0 8px;
+	font-size: 15px;
+}
+
+.ds-search-list {
+	max-height: 50vh;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.ds-search-list a {
+	display: block;
+	padding: 9px 12px;
+	border-radius: 10px;
+	color: var(--text-color-high);
+}
+
+.ds-search-list li.sel a,
+.ds-search-list a:hover {
+	background: rgba(var(--ds-primary-rgb), .2);
+	color: var(--text-color-highest);
+	text-decoration: none;
+}
+
+/* Narrow screens: sidebar becomes a bottom bar */
+@media screen and (max-width: 854px) {
+	body,
+	body:has(#sidebar) {
+		padding: 0 12px 96px;
+	}
+
+	#sidebar {
+		left: 8px;
+		right: 8px;
+		top: auto;
+		bottom: 8px;
+		width: auto;
+		transform: none;
+		padding: 6px;
+		border-radius: 22px;
+	}
+
+	#sidebar .nav {
+		flex-direction: row;
+		justify-content: space-around;
+		gap: 2px;
+	}
+
+	#sidebar .nav > li {
+		position: static;
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	/* above its own item, kept inside the bar; the left offset is set by menu-dashboard.js */
+	#sidebar .nav .dropdown-menu {
+		top: auto;
+		bottom: calc(100% + 10px);
+		left: 0;
+		right: auto;
+		width: min(260px, 100%);
+		min-width: 0;
+		max-height: calc(100vh - 160px);
+		overflow-y: auto;
+	}
+
+	#sidebar .nav .dropdown-menu::before {
+		display: none;
+	}
+
+	.ds-wifi-label {
+		display: none;
+	}
+
+	/* search stays on Ctrl+K only */
+	.ds-search-btn {
+		display: none;
+	}
+
+	/* mobile.css of bootstrap stacks the top bar controls in a column */
+	header .pull-right {
+		flex: 0 1 auto;
+		flex-direction: row;
+		justify-content: flex-end;
+		margin: 0 0 0 auto;
+	}
+}
+
+/* Narrow screens, pointer devices: flyouts open on hover as on wide screens */
+@media screen and (max-width: 854px) and (hover: hover) {
+	/* bridges the gap between the bar and the flyout, so the pointer can reach it */
+	#sidebar .nav > li:hover::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 100%;
+		height: 12px;
+	}
+}
+
+/* Narrow screens, touch only: no hover, flyouts open on tap */
+@media screen and (max-width: 854px) and (hover: none) {
+	#sidebar .nav > li:hover > .dropdown-menu {
+		display: none;
+	}
+
+	#sidebar .nav > li.open > .dropdown-menu {
+		display: block;
+	}
+}
+
+/* icons */
+#sidebar .nav > li { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3C/svg%3E"); }
+#sidebar .nav > li[data-menu="status"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 12 18 12 15 21 9 3 6 12 2 12'/%3E%3C/svg%3E"); }
+#sidebar .nav > li[data-menu="system"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 1v4M12 19v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M1 12h4M19 12h4M4.2 19.8L7 17M17 7l2.8-2.8'/%3E%3C/svg%3E"); }
+#sidebar .nav > li[data-menu="services"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='2'/%3E%3Crect x='14' y='3' width='7' height='7' rx='2'/%3E%3Crect x='3' y='14' width='7' height='7' rx='2'/%3E%3Crect x='14' y='14' width='7' height='7' rx='2'/%3E%3C/svg%3E"); }
+#sidebar .nav > li[data-menu="network"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20'/%3E%3C/svg%3E"); }
+#sidebar .nav > li[data-menu="vpn"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E"); }
