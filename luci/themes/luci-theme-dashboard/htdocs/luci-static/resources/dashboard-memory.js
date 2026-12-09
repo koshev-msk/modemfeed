@@ -91,21 +91,26 @@ function renderMemory(mem) {
 }
 
 function renderStorage(root, mounts) {
-	const rows = [];
+	/* rows are keyed by their name like in the stock Storage block: /proc/mounts
+	   may list one mount twice (/boot on x86), and the list from rpcd is not filtered */
+	const rows = new Map();
 
 	if (root.total)
-		rows.push([ _('Disk space'), root.used * 1024, root.total * 1024 ]);
+		rows.set(_('Disk space'), [ root.used * 1024, root.total * 1024 ]);
 
 	for (const m of mounts) {
 		if (MountSkipList.includes(m.mount))
 			continue;
 
-		rows.push([ '%h (%h)'.format(m.device, m.mount), m.size - m.free, m.size ]);
+		const label = '%h (%h)'.format(m.device, m.mount);
+
+		if (!rows.has(label))
+			rows.set(label, [ m.size - m.free, m.size ]);
 	}
 
 	const table = E('table', { 'class': 'table' });
 
-	for (const [ label, used, size ] of rows)
+	for (const [ label, [ used, size ] ] of rows)
 		table.appendChild(E('tr', { 'class': 'tr' }, [
 			E('td', { 'class': 'td left', 'width': '33%' }, label),
 			E('td', { 'class': 'td left' }, progressbar(used, size))

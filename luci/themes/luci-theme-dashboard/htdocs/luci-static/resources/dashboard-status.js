@@ -153,7 +153,10 @@ return baseclass.extend({
 
 		return E('div', { 'class': 'ds-up' + (active ? ' active' : '') }, [
 			E('div', { 'class': 'ds-up-head' }, [
-				E('strong', ipv6 ? _('IPv6 Upstream') : _('IPv4 Upstream')),
+				E('span', { 'class': 'ds-up-id' }, [
+					E('strong', ipv6 ? _('IPv6 Upstream') : _('IPv4 Upstream')),
+					E('span', { 'class': 'ds-up-if' }, [ ifc.getName() ])
+				]),
 				E('span', { 'class': 'ds-up-ip' },
 					addrs.length
 						? addrs.flatMap((a, i) => i ? [ E('br'), a ] : [ a ])
