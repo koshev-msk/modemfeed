@@ -940,7 +940,7 @@ header h3 a, header .brand {
 	padding: 5px 0 5px 0 !important;
 	width: 135px !important;
 	height: 40px !important;
-	background-image: url('logo.png');
+	background-image: url('logo.svg');
 	background-size: 135px 30px;
 	background-position: center center;
 	background-repeat: no-repeat;
