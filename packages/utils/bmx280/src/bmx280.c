@@ -1,5 +1,5 @@
 /*
- * bmx280 - read Bosch BMP280 / BME280 over Linux i2c-dev, print JSON.
+ * bmx280 - read Bosch BMP280 / BME280 and ASAIR AHT20 over I2C, print JSON.
  *
  * Build: cc -O2 -Wall -o bmx280 bmx280.c
  *        cc -O2 -Wall -DWITH_FTDI -o bmx280 bmx280.c -lftdi1   (adds -u)
@@ -7,12 +7,19 @@
  *   -u      talk through FT232H over USB (libftdi1, MPSSE bit-bang I2C)
  *           wiring: AD0 = SCL, AD1 + AD2 jumpered together = SDA
  *   -b N    i2c bus number, /dev/i2c-N (default 0)
- *   -a ADDR i2c address, 0x76 or 0x77 (default: try both)
+ *   -a ADDR BMP/BME280 address, 0x76 or 0x77 (default: try both)
+ *           AHT20 has a fixed address 0x38 and is always probed
  *
- * Output: {"chip":"BME280","temperature":23.1,"pressure":743.1,"humidity":41.2}
+ * Output: {"chip":"BMP280+AHT20","temperature":23.1,"pressure":743.1,"humidity":41.2}
  *   temperature - degrees Celsius
- *   pressure    - mmHg
- *   humidity    - percent (null on BMP280, which has no humidity sensor)
+ *   pressure    - mmHg (null without BMP/BME280)
+ *   humidity    - percent (null on a lone BMP280)
+ *
+ * Sensor combinations:
+ *   BME280         everything from the chip, AHT20 is not touched
+ *   BMP280         temperature and pressure
+ *   BMP280 + AHT20 pressure from BMP280, temperature and humidity from AHT20
+ *   AHT20          temperature and humidity, pressure is null
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -171,6 +178,39 @@ static int usb_wr(uint8_t reg, uint8_t val)
 	return (flush(NULL, 0) || ret) ? -1 : 0;
 }
 
+static int usb_raw_wr(const uint8_t *buf, int len)
+{
+	int i, ret;
+
+	i2c_start();
+	ret = i2c_wbyte(cur_addr << 1);
+	for (i = 0; !ret && i < len; i++)
+		ret = i2c_wbyte(buf[i]);
+	i2c_stop();
+	return (flush(NULL, 0) || ret) ? -1 : 0;
+}
+
+static int usb_raw_rd(uint8_t *buf, int len)
+{
+	int i, v;
+
+	i2c_start();
+	if (i2c_wbyte(cur_addr << 1 | 1))
+		goto fail;
+	for (i = 0; i < len; i++) {
+		v = i2c_rbyte(i == len - 1);
+		if (v < 0)
+			goto fail;
+		buf[i] = v;
+	}
+	i2c_stop();
+	return flush(NULL, 0);
+fail:
+	i2c_stop();
+	flush(NULL, 0);
+	return -1;
+}
+
 static int usb_open(void)
 {
 	uint8_t r[2];
@@ -221,6 +261,16 @@ static int usb_wr(uint8_t reg, uint8_t val)
 	(void)reg; (void)val;
 	return -1;
 }
+static int usb_raw_wr(const uint8_t *buf, int len)
+{
+	(void)buf; (void)len;
+	return -1;
+}
+static int usb_raw_rd(uint8_t *buf, int len)
+{
+	(void)buf; (void)len;
+	return -1;
+}
 static void usb_close(void) { }
 #endif
 
@@ -240,6 +290,30 @@ static int wr(int fd, uint8_t reg, uint8_t val)
 	if (usb)
 		return usb_wr(reg, val);
 	return write(fd, b, 2) == 2 ? 0 : -1;
+}
+
+static int set_addr(int fd, int addr)
+{
+	if (usb) {
+		cur_addr = addr;
+		return 0;
+	}
+	return ioctl(fd, I2C_SLAVE, addr) < 0 ? -1 : 0;
+}
+
+/* plain transfers without a register byte, for chips like AHT20 */
+static int raw_wr(int fd, const uint8_t *buf, int len)
+{
+	if (usb)
+		return usb_raw_wr(buf, len);
+	return write(fd, buf, len) == len ? 0 : -1;
+}
+
+static int raw_rd(int fd, uint8_t *buf, int len)
+{
+	if (usb)
+		return usb_raw_rd(buf, len);
+	return read(fd, buf, len) == len ? 0 : -1;
 }
 
 static uint16_t u16(const uint8_t *p) { return p[0] | (p[1] << 8); }
@@ -317,22 +391,135 @@ static double comp_hum(const struct calib *c, int32_t adc, double t_fine)
 
 static int probe(int fd, int addr, uint8_t *id)
 {
-	if (usb)
-		cur_addr = addr;
-	else if (ioctl(fd, I2C_SLAVE, addr) < 0)
-		return -1;
-	if (rd(fd, REG_ID, id, 1))
+	if (set_addr(fd, addr) || rd(fd, REG_ID, id, 1))
 		return -1;
 	return (*id == 0x58 || *id == 0x56 || *id == 0x57 || *id == 0x60) ? 0 : -1;
 }
 
-int main(int argc, char **argv)
+struct meas {
+	double t, p, h;
+	int has_t, has_p, has_h;
+};
+
+/* 0 - ok, -1 - not found, -2 - found, but failed */
+static int bmx_read(int fd, int addr, struct meas *m, int *bme)
 {
-	int bus = 0, addr = 0, opt, fd, bme, i;
 	uint8_t id = 0, d[8], st;
 	struct calib c;
+	double t_fine;
+	int i;
+
+	if (addr) {
+		if (probe(fd, addr, &id))
+			return -1;
+	} else if (probe(fd, 0x76, &id) && probe(fd, 0x77, &id)) {
+		return -1;
+	}
+	*bme = (id == 0x60);
+
+	memset(&c, 0, sizeof(c));
+	if (load_calib(fd, *bme, &c)) {
+		fprintf(stderr, "bmx280: calibration read failed\n");
+		return -2;
+	}
+
+	/* forced mode, x1 oversampling for all channels */
+	if ((*bme && wr(fd, REG_CTRL_HUM, 0x01)) || wr(fd, REG_CTRL_MEAS, 0x25)) {
+		fprintf(stderr, "bmx280: config write failed\n");
+		return -2;
+	}
+	usleep(15000);
+	for (i = 0; i < 50; i++) {
+		if (rd(fd, REG_STATUS, &st, 1))
+			return -2;
+		if (!(st & 0x08))
+			break;
+		usleep(2000);
+	}
+
+	if (rd(fd, REG_DATA, d, *bme ? 8 : 6)) {
+		fprintf(stderr, "bmx280: data read failed\n");
+		return -2;
+	}
+
+	m->t = comp_temp(&c, (d[3] << 12) | (d[4] << 4) | (d[5] >> 4), &t_fine);
+	m->p = comp_press(&c, (d[0] << 12) | (d[1] << 4) | (d[2] >> 4), t_fine) * PA_TO_MMHG;
+	m->has_t = m->has_p = 1;
+	if (*bme) {
+		m->h = comp_hum(&c, (d[6] << 8) | d[7], t_fine);
+		m->has_h = 1;
+	}
+	return 0;
+}
+
+static uint8_t crc8(const uint8_t *p, int n)
+{
+	uint8_t c = 0xFF;
+	int i;
+
+	while (n--) {
+		c ^= *p++;
+		for (i = 0; i < 8; i++)
+			c = (c & 0x80) ? (c << 1) ^ 0x31 : c << 1;
+	}
+	return c;
+}
+
+/* 0 - ok, -1 - not found, -2 - found, but failed */
+static int aht_read(int fd, struct meas *m)
+{
+	static const uint8_t init[3] = { 0xBE, 0x08, 0x00 };
+	static const uint8_t trig[3] = { 0xAC, 0x33, 0x00 };
+	uint8_t d[7];
+	uint32_t rh, rt;
+	int i;
+
+	/* a bare read returns the status byte */
+	if (set_addr(fd, 0x38) || raw_rd(fd, d, 1))
+		return -1;
+	if (!(d[0] & 0x08)) {			/* calibration bit is off */
+		if (raw_wr(fd, init, 3))
+			return -2;
+		usleep(10000);
+	}
+	if (raw_wr(fd, trig, 3))
+		return -2;
+	usleep(80000);
+	for (i = 0; i < 20; i++) {
+		if (raw_rd(fd, d, 7))
+			return -2;
+		if (!(d[0] & 0x80))		/* busy bit */
+			break;
+		usleep(5000);
+	}
+	if ((d[0] & 0x80) || crc8(d, 6) != d[6]) {
+		fprintf(stderr, "aht20: busy or bad CRC\n");
+		return -2;
+	}
+
+	rh = ((uint32_t)d[1] << 12) | (d[2] << 4) | (d[3] >> 4);
+	rt = ((uint32_t)(d[3] & 0x0F) << 16) | (d[4] << 8) | d[5];
+	m->h = rh * 100.0 / 1048576.0;
+	m->t = rt * 200.0 / 1048576.0 - 50.0;
+	m->has_t = m->has_h = 1;
+	return 0;
+}
+
+static void jnum(const char *key, double v, int ok, const char *end)
+{
+	printf("\"%s\":", key);
+	if (ok)
+		printf("%.2f%s", v, end);
+	else
+		printf("null%s", end);
+}
+
+int main(int argc, char **argv)
+{
+	int bus = 0, addr = 0, opt, fd, bme = 0, rb, ra;
+	struct meas b = { 0 }, a = { 0 }, m = { 0 };
+	const char *chip;
 	char path[32];
-	double t, t_fine, p, h = 0;
 
 	while ((opt = getopt(argc, argv, "b:a:u")) != -1) {
 		switch (opt) {
@@ -359,60 +546,39 @@ int main(int argc, char **argv)
 		}
 	}
 
-	if (addr) {
-		if (probe(fd, addr, &id))
-			addr = 0;
-	} else if (!probe(fd, 0x76, &id)) {
-		addr = 0x76;
-	} else if (!probe(fd, 0x77, &id)) {
-		addr = 0x77;
-	}
-	if (!addr) {
-		fprintf(stderr, "BMP280/BME280 not found on %s\n", path);
-		return 1;
-	}
-	bme = (id == 0x60);
-
-	memset(&c, 0, sizeof(c));
-	if (load_calib(fd, bme, &c)) {
-		fprintf(stderr, "calibration read failed\n");
-		return 1;
-	}
-
-	/* forced mode, x1 oversampling for all channels */
-	if ((bme && wr(fd, REG_CTRL_HUM, 0x01)) || wr(fd, REG_CTRL_MEAS, 0x25)) {
-		fprintf(stderr, "config write failed\n");
-		return 1;
-	}
-	usleep(15000);
-	for (i = 0; i < 50; i++) {
-		if (rd(fd, REG_STATUS, &st, 1))
-			return 1;
-		if (!(st & 0x08))
-			break;
-		usleep(2000);
-	}
-
-	if (rd(fd, REG_DATA, d, bme ? 8 : 6)) {
-		fprintf(stderr, "data read failed\n");
-		return 1;
-	}
-
-	t = comp_temp(&c, (d[3] << 12) | (d[4] << 4) | (d[5] >> 4), &t_fine);
-	p = comp_press(&c, (d[0] << 12) | (d[1] << 4) | (d[2] >> 4), t_fine);
-	if (bme)
-		h = comp_hum(&c, (d[6] << 8) | d[7], t_fine);
-
-	printf("{\"chip\":\"%s\",\"temperature\":%.2f,\"pressure\":%.2f,\"humidity\":",
-	       bme ? "BME280" : "BMP280", t, p * PA_TO_MMHG);
-	if (bme)
-		printf("%.2f}\n", h);
-	else
-		printf("null}\n");
+	rb = bmx_read(fd, addr, &b, &bme);
+	/* BME280 measures humidity itself, AHT20 is needed only beside BMP280 */
+	ra = (!rb && bme) ? -1 : aht_read(fd, &a);
 
 	if (usb)
 		usb_close();
 	else
 		close(fd);
+
+	if (rb && ra) {
+		if (rb == -1 && ra == -1)
+			fprintf(stderr, "BMP280/BME280/AHT20 not found on %s\n", path);
+		return 1;
+	}
+
+	if (!rb)
+		m = b;
+	if (!ra) {
+		m.t = a.t;
+		m.h = a.h;
+		m.has_t = m.has_h = 1;
+	}
+
+	if (!rb && !ra)
+		chip = "BMP280+AHT20";
+	else if (!rb)
+		chip = bme ? "BME280" : "BMP280";
+	else
+		chip = "AHT20";
+
+	printf("{\"chip\":\"%s\",", chip);
+	jnum("temperature", m.t, m.has_t, ",");
+	jnum("pressure", m.p, m.has_p, ",");
+	jnum("humidity", m.h, m.has_h, "}\n");
 	return 0;
 }
