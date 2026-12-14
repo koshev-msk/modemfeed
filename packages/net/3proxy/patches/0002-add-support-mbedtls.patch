@@ -1,4 +1,4 @@
-From b69ed0a9ac13c32a7c8f6d6b27964dcdcf7008f3 Mon Sep 17 00:00:00 2001
+From 5f8c2132d649cccc08be8ffee2f680718140e63c Mon Sep 17 00:00:00 2001
 From: Konstantine <shevlakov@132lan.ru>
 Date: Sat, 21 Nov 2026 06:52:22 +0000
 Subject: [PATCH] Add mbedTLS SSL/TLS backend
@@ -15,12 +15,28 @@ ssl_copy_cert(): mbedtls_x509write_crt_pem() returns 0 on success, not
 the length of the PEM, so the generated certificate was parsed with a
 length of 0 and every ssl_mitm connection failed with "Failed to create
 certificate copy". Use the length of the NUL terminated PEM.
+
+ssl_copy_cert(): build the certcache file name only when path, 32 hex
+digits and ".pem" fit in cache_name. snprintf() returns the length it
+wanted, so with an ssl_certcache path of 257 bytes or more ".pem" and
+the NUL were written 5 bytes past the array, and from 224 bytes the hash
+was cut, so different certificates shared one cache file. A path that is
+too long now means no cache.
+
+ssl_init(): remember that the DRBG was seeded (mbedtls_drbg_ready), print
+the reason when it was not, and let ssl_filter_open() return an inert
+config without it, as for a key that did not load. An unseeded
+mbedtls_ctr_drbg_random() reports no error and returns the same stream
+on every start, which TLS 1.2 handshakes and the MITM certificate
+signatures were using.
+
+Reported in koshev-msk/modemfeed#72.
 ---
  Makefile.Linux    |   17 +
- src/ssl.h         |   57 ++
- src/ssl_mbedtls.c | 1293 +++++++++++++++++++++++++++++++++++++++++++++
- src/ssllib.c      |  233 +++++++-
- 4 files changed, 1598 insertions(+), 2 deletions(-)
+ src/ssl.h         |   58 ++
+ src/ssl_mbedtls.c | 1298 +++++++++++++++++++++++++++++++++++++++++++++
+ src/ssllib.c      |  242 ++++++++-
+ 4 files changed, 1613 insertions(+), 2 deletions(-)
  create mode 100644 src/ssl_mbedtls.c
 
 diff --git a/Makefile.Linux b/Makefile.Linux
@@ -59,7 +75,7 @@ index ba7cb12..38a2044 100644
  ifeq ($(PCRE_CHECK), true)
      CFLAGS += -DWITH_PCRE
 diff --git a/src/ssl.h b/src/ssl.h
-index a824190..ebdc73f 100644
+index a824190..8baeb74 100644
 --- a/src/ssl.h
 +++ b/src/ssl.h
 @@ -1,6 +1,15 @@
@@ -153,7 +169,7 @@ index a824190..ebdc73f 100644
  SSL_CONN ssl_handshake_to_server(SOCKET s, char * hostname, SSL_CONFIG *config, SSL_CERT *server_cert, char **errSSL);
  
  //
-@@ -97,6 +148,12 @@ void _ssl_cert_free(SSL_CERT cert);
+@@ -97,6 +148,13 @@ void _ssl_cert_free(SSL_CERT cert);
  //
  void ssl_init(void);
  char * getSSLErr(void);
@@ -162,16 +178,17 @@ index a824190..ebdc73f 100644
 +int ssl_get_error(SSL_CONN connection);
 +extern mbedtls_entropy_context mbedtls_entropy;
 +extern mbedtls_ctr_drbg_context mbedtls_ctr_drbg;
++extern int mbedtls_drbg_ready;
 +#endif
  
  //
  // Built-in SSL installation (called from 3proxy.c)
 diff --git a/src/ssl_mbedtls.c b/src/ssl_mbedtls.c
 new file mode 100644
-index 0000000..955f904
+index 0000000..9d322f6
 --- /dev/null
 +++ b/src/ssl_mbedtls.c
-@@ -0,0 +1,1293 @@
+@@ -0,0 +1,1298 @@
 +/*
 +   mbedTLS SSL/TLS backend for 3proxy 1.0.3
 +   (c) 2007-2026 by Vladimir Dubrovin <vlad@3proxy.org>
@@ -974,6 +991,11 @@ index 0000000..955f904
 +  int ret;
 +  if (!sc)
 +    return NULL;
++  /* the same inert result as for a key or a certificate that did not load:
++     none of cli/serv/mitm is set, so nothing is encrypted with a generator
++     that is not seeded (the reason is reported by ssl_init) */
++  if (!mbedtls_drbg_ready)
++    return sc;
 +  if (certcache)
 +    sc->certcache = strdup(certcache);
 +  sc->client_min_proto_version = client_min_proto_version;
@@ -1466,7 +1488,7 @@ index 0000000..955f904
 +    ftpprfunc = tcppmfunc;
 +}
 diff --git a/src/ssllib.c b/src/ssllib.c
-index db8f3be..8c616b5 100644
+index db8f3be..6b32507 100644
 --- a/src/ssllib.c
 +++ b/src/ssllib.c
 @@ -14,7 +14,18 @@
@@ -1535,7 +1557,7 @@ index db8f3be..8c616b5 100644
  static int copy_ext(X509 *dst_cert, X509 *src_cert, int nid)
  {
  	X509_EXTENSION *ext;
-@@ -141,7 +180,110 @@ static int set_serial_hash(X509 *cert, const unsigned char *hash)
+@@ -141,7 +180,114 @@ static int set_serial_hash(X509 *cert, const unsigned char *hash)
  	BN_free(bn);
  	return res;
  }
@@ -1593,15 +1615,19 @@ index db8f3be..8c616b5 100644
 +	char not_before[32], not_after[32], cache_name[256];
 +	unsigned char hash[32], der[16384];
 +	size_t pemlen;
-+	int ret;
++	int ret, cached = 0;
 +	if(!src || !config || !config->CA_cert || !config->CA_key) return NULL;
 +	ret = mbedtls_sha256(src->raw.p, src->raw.len, hash, 0);
 +	if(ret) return NULL;
-+	if(config->certcache){
++	/* the name is path + 32 hex digits + ".pem" + NUL: used only when all of it
++	   fits, a cut one would be shared by different certificates, and snprintf()
++	   returns the length it wanted, not the length it wrote */
++	if(config->certcache && strlen(config->certcache) + 32 + 4 < sizeof(cache_name)){
 +		char *q = cache_name; size_t i;
++		cached = 1;
 +		q += snprintf(q, sizeof(cache_name), "%s", config->certcache);
-+		for(i = 0; i < 16 && (size_t)(q-cache_name)+2 < sizeof(cache_name); i++) q += snprintf(q, 3, "%02x", hash[i]);
-+		snprintf(q, sizeof(cache_name)-(size_t)(q-cache_name), ".pem");
++		for(i = 0; i < 16; i++, q += 2) snprintf(q, 3, "%02x", hash[i]);
++		snprintf(q, 5, ".pem");
 +		dst = calloc(1, sizeof(*dst));
 +		if(dst){ mbedtls_x509_crt_init(dst); if(mbedtls_x509_crt_parse_file(dst, cache_name) >= 0) return dst; mbedtls_x509_crt_free(dst); free(dst); dst = NULL; }
 +	}
@@ -1639,19 +1665,19 @@ index db8f3be..8c616b5 100644
 +	mbedtls_x509_crt_init(dst);
 +	{ int parsed = mbedtls_x509_crt_parse(dst, der, pemlen + 1);
 +	  if(parsed < 0){ mbedtls_x509_crt_free(dst); free(dst); return NULL; } }
-+	if(config->certcache){ FILE *f = fopen(cache_name, "wb"); if(f){ fwrite(der,1,pemlen,f); fclose(f); } }
++	if(cached){ FILE *f = fopen(cache_name, "wb"); if(f){ fwrite(der,1,pemlen,f); fclose(f); } }
 +	return dst;
 +}
 +#else
  SSL_CERT ssl_copy_cert(SSL_CERT cert, SSL_CONFIG *config)
  {
  	int err = -1;
-@@ -272,7 +414,69 @@ SSL_CERT ssl_copy_cert(SSL_CERT cert, SSL_CONFIG *config)
+@@ -272,7 +418,69 @@ SSL_CERT ssl_copy_cert(SSL_CERT cert, SSL_CONFIG *config)
  	}
  	return dst_cert;
  }
 +#endif /* WITH_MBEDTLS */
-+
+ 
 +#ifdef WITH_MBEDTLS
 +int ssl_read(SSL_CONN connection, void * buf, int bufsize)
 +{
@@ -1665,7 +1691,7 @@ index db8f3be..8c616b5 100644
 +	}
 +	return ret;
 +}
- 
++
 +int ssl_write(SSL_CONN connection, void * buf, int bufsize)
 +{
 +	ssl_conn *conn = (ssl_conn *) connection;
@@ -1716,7 +1742,7 @@ index db8f3be..8c616b5 100644
  int ssl_read(SSL_CONN connection, void * buf, int bufsize)
  {
  	ssl_conn *conn = (ssl_conn *) connection;
-@@ -328,6 +532,7 @@ void _ssl_cert_free(SSL_CERT cert)
+@@ -328,6 +536,7 @@ void _ssl_cert_free(SSL_CERT cert)
  {
  	X509_free((X509 *)cert);
  }
@@ -1724,7 +1750,7 @@ index db8f3be..8c616b5 100644
  
  
  
-@@ -383,13 +588,37 @@ int ssl_file_init = 0;
+@@ -383,13 +592,42 @@ int ssl_file_init = 0;
  
  int ssl_init_done = 0;
  
@@ -1737,6 +1763,9 @@ index db8f3be..8c616b5 100644
 +   ssllib.c is what owns SSL library init/shutdown. */
 +mbedtls_entropy_context mbedtls_entropy;
 +mbedtls_ctr_drbg_context mbedtls_ctr_drbg;
++/* set only once the generator is seeded: unseeded it returns the same
++   stream on every start and reports no error */
++int mbedtls_drbg_ready = 0;
 +#endif
 +
  void ssl_init()
@@ -1757,7 +1786,9 @@ index db8f3be..8c616b5 100644
 +			&mbedtls_entropy, (const unsigned char *)pers, strlen(pers));
 +		if(ret != 0){
 +		    mbedtls_set_err(ret);
++		    fprintf(stderr, "ssl: random generator seed failed: %s, TLS is disabled\n", getSSLErr());
 +		}
++		else mbedtls_drbg_ready = 1;
 +	    }
 +#elif defined(WITH_WOLFSSL)
  	    wolfSSL_Init();
