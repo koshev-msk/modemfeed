@@ -20,6 +20,7 @@ proto_h2s_init_config() {
 	proto_config_add_string username
 	proto_config_add_string password
 	proto_config_add_string udp
+	proto_config_add_int udp_new_timeout
 	proto_config_add_int mtu
 	proto_config_add_string log_level
 	proto_config_add_int mark
@@ -62,7 +63,7 @@ h2s_prefix2mask() {
 proto_h2s_setup() {
 	local interface="$1"
 	local server port username password use_socket socket
-	local udp mtu log_level mark tcp_fast_open
+	local udp udp_new_timeout mtu log_level mark tcp_fast_open
 	local mapdns mapdns_listen mapdns_network mapdns_cache_size
 	local mapdns_address mapdns_port mapdns_prefix mapdns_netmask
 	local ipaddrs gateways a ad m g src4
@@ -77,6 +78,7 @@ proto_h2s_setup() {
 	json_get_var username username
 	json_get_var password password
 	json_get_var udp udp
+	json_get_var udp_new_timeout udp_new_timeout
 	json_get_var mtu mtu
 	json_get_var log_level log_level
 	json_get_var mark mark
@@ -143,6 +145,13 @@ proto_h2s_setup() {
 		tcp|udp) ;;
 		*)
 			proto_notify_error "$interface" INVALID_UDP_MODE
+			return 1
+			;;
+	esac
+
+	case "$udp_new_timeout" in
+		*[!0-9]*)
+			proto_notify_error "$interface" INVALID_UDP_NEW_TIMEOUT
 			return 1
 			;;
 	esac
@@ -268,6 +277,10 @@ EOF
 misc:
   log-level: $(h2s_yaml_quote "$log_level")
 EOF
+
+		if [ -n "$udp_new_timeout" ]; then
+			printf '  udp-new-timeout: %s\n' "$udp_new_timeout"
+		fi
 	} > "$config" || {
 		rm -f "$config"
 		proto_notify_error "$interface" CONFIG_WRITE_FAILED

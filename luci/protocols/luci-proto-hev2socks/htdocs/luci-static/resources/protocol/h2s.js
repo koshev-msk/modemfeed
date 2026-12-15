@@ -92,6 +92,12 @@ return network.registerProtocol('h2s', {
 		o.placeholder = '8500';
 		o.datatype = 'range(576,9200)';
 
+		o = s.taboption('advanced', form.Value, 'udp_new_timeout', _('UDP new session timeout (ms)'),
+			_('Timeout for UDP sessions that have not received a reply yet. Requires hev-socks5-tunnel 2.21.0 or newer'));
+		o.placeholder = '10000';
+		o.datatype = 'uinteger';
+		o.rmempty = true;
+
 		o = s.taboption('advanced', form.Value, 'mark', _('Firewall mark'),
 			_('Mark for packets of the SOCKS5 connection itself'));
 		o.datatype = 'uinteger';
