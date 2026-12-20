@@ -180,6 +180,7 @@ ML-KEM based features (VLESS Encryption, the X25519MLKEM768 key share) need Open
 
 Tested: OpenWrt SDK, musl x86-64, OpenSSL 3.5.9.
 
-## ToDo
+## LuCI app
 
-- `luci-app-vless-core` — LuCI web interface (someday).
+- [`luci-app-vless-core`](../../../luci/applications/luci-app-vless-core)
+
