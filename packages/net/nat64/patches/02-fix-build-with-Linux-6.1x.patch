@@ -50,7 +50,7 @@ index 4e77fd0..75a4593 100644
  	dev->hard_header_len = 0;
  	dev->addr_len = 0;
  	dev->mtu = ETH_DATA_LEN;
-+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 15, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 122)
 +	dev->netns_immutable = true;
 +#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
 +	dev->netns_local = true;
