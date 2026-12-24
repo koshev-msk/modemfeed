@@ -8,12 +8,12 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=accel-ppp
-PKG_RELEASE:=8
-PKG_VERSION:=1.14.0
+PKG_RELEASE:=1
+PKG_VERSION:=1.15.0
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/accel-ppp/accel-ppp.git
-PKG_SOURCE_VERSION:=048d31cb446879e0d1a1471b4ab99135a92bf289
+PKG_SOURCE_VERSION:=d80cdc61e82f7beb578f6c8232644f508ec95bb5
 
 PKG_MAINTAINER:=Konstantine Shevlakov <shevlakov@132lan.ru>
 PKG_LICENSE:=GPL-2.0
@@ -57,7 +57,8 @@ CMAKE_OPTIONS += \
 	-DCROSS_COMPILE=$(TARGET_CROSS) \
 	-DCMAKE_INSTALL_PREFIX=/usr \
 	-DCMAKE_BUILD_TYPE=Release \
-	-DLOG_PGSQL=$(if $(CONFIG_ACCEL_PPP_LOG_PGSQL),TRUE,FALSE) \
+	-DMUSL=$(if $(CONFIG_USE_MUSL),TRUE,FALSE) \
+	-DLOG_PGSQL_DEPRECATED=$(if $(CONFIG_ACCEL_PPP_LOG_PGSQL),TRUE,FALSE) \
 	-DLOG_FILE=$(if $(CONFIG_ACCEL_PPP_LOG_FILE),TRUE,FALSE) \
 	-DSHAPER=$(if $(CONFIG_ACCEL_PPP_SHAPER),TRUE,FALSE) \
 	-DRADIUS=$(if $(CONFIG_ACCEL_PPP_RADIUS),TRUE,FALSE) \
@@ -66,6 +67,7 @@ CMAKE_OPTIONS += \
 	-DLIB_SUFFIX= \
 	-DBUILD_IPOE_DRIVER=$(if $(CONFIG_PACKAGE_kmod-$(PKG_NAME)-ipoe),TRUE,FALSE) \
 	-DBUILD_VLAN_MON_DRIVER=$(if $(CONFIG_PACKAGE_kmod-$(PKG_NAME)-vlan-mon),TRUE,FALSE) \
+	-DBUILD_PPPOSEQ_DRIVER=$(if $(CONFIG_PACKAGE_kmod-$(PKG_NAME)-ppposeq),TRUE,FALSE) \
 	$(if $(CONFIG_ACCEL_PPP_SNMP),-DSNMP_SEARCH_PATH=$(STAGING_DIR)/usr/lib) \
 	$(if $(CONFIG_ACCEL_PPP_LOG_PGSQL),-DPGSQL_SEARCH_PATH=$(STAGING_DIR)/usr/lib)
 
@@ -90,6 +92,15 @@ define KernelPackage/$(PKG_NAME)-vlan-mon
   TITLE:=Accel-PPP vlan-mon kernel module
   FILES:=$(CMAKE_BINARY_DIR)/drivers/vlan_mon/driver/vlan_mon.ko
   AUTOLOAD:=$(call AutoProbe,vlan_mon)
+  DEFAULT:=n
+endef
+
+define KernelPackage/$(PKG_NAME)-ppposeq
+  SUBMENU:=Accel-PPP kernel modules
+  TITLE:=Accel-PPP PPPoSEQ kernel module (SSTP)
+  DEPENDS:=+kmod-pppox
+  FILES:=$(CMAKE_BINARY_DIR)/drivers/ppposeq/driver/ppposeq.ko
+  AUTOLOAD:=$(call AutoProbe,ppposeq)
   DEFAULT:=n
 endef
 
@@ -144,3 +155,4 @@ endef
 $(eval $(call BuildPackage,$(PKG_NAME)))
 $(eval $(call KernelPackage,$(PKG_NAME)-ipoe))
 $(eval $(call KernelPackage,$(PKG_NAME)-vlan-mon))
+$(eval $(call KernelPackage,$(PKG_NAME)-ppposeq))

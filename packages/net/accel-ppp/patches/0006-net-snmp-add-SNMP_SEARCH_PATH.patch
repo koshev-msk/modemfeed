@@ -1,5 +1,15 @@
+From f9230bc5c47283b8fe3a6814c5b306f8ad89028f Mon Sep 17 00:00:00 2001
+From: Konstantine <shevlakov@132lan.ru>
+Date: Thu, 24 Dec 2026 07:50:32 +0000
+Subject: [PATCH 6/7] net-snmp: add SNMP_SEARCH_PATH
+
+Extra library search path for cross builds.
+---
+ accel-pppd/extra/net-snmp/CMakeLists.txt | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
 diff --git a/accel-pppd/extra/net-snmp/CMakeLists.txt b/accel-pppd/extra/net-snmp/CMakeLists.txt
-index 737f0b2..c67af40 100644
+index 737f0b20..c67af401 100644
 --- a/accel-pppd/extra/net-snmp/CMakeLists.txt
 +++ b/accel-pppd/extra/net-snmp/CMakeLists.txt
 @@ -19,22 +19,30 @@ SET(sources
@@ -33,3 +43,6 @@ index 737f0b2..c67af40 100644
  )
  
  IF(NOT SNMP_LIBRARY)
+-- 
+2.43.0
+

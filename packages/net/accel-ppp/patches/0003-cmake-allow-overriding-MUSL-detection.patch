@@ -1,0 +1,36 @@
+From 819d477ed62961c574aa8b54d38c9478febd0a0a Mon Sep 17 00:00:00 2001
+From: Konstantine <shevlakov@132lan.ru>
+Date: Thu, 24 Dec 2026 07:50:38 +0000
+Subject: [PATCH 3/7] cmake: allow overriding MUSL detection
+
+Detection runs ldd on the build host, which is wrong for cross builds.
+---
+ CMakeLists.txt | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a9b62b14..4ff83f58 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -24,7 +24,8 @@ IF (NOT DEFINED LIB_SUFFIX)
+ ENDIF (NOT DEFINED LIB_SUFFIX)
+ 
+ # Set flag if we are building with MUSL
+-IF (CMAKE_SYSTEM_NAME STREQUAL Linux AND CMAKE_C_COMPILER_ID STREQUAL GNU)
++# ldd describes the build host, pass -DMUSL=ON/OFF when cross-compiling
++IF (NOT DEFINED MUSL AND CMAKE_SYSTEM_NAME STREQUAL Linux AND CMAKE_C_COMPILER_ID STREQUAL GNU)
+     execute_process(
+         COMMAND sh -c "ldd --version 2>&1 || true"
+         OUTPUT_VARIABLE LDD_VERSION
+@@ -36,7 +37,7 @@ IF (CMAKE_SYSTEM_NAME STREQUAL Linux AND CMAKE_C_COMPILER_ID STREQUAL GNU)
+ 		set(MUSL OFF)
+ 	endif ()
+ 	message(STATUS "Building with MUSL: ${MUSL}")
+-ENDIF (CMAKE_SYSTEM_NAME STREQUAL Linux AND CMAKE_C_COMPILER_ID STREQUAL GNU)
++ENDIF ()
+ 
+ #color console example  message(FATAL_ERROR "${Esc}[31m Red Text ${Esc}[m Restore Normal Text")
+ string(ASCII 27 Esc)
+-- 
+2.43.0
+

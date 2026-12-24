@@ -1,0 +1,26 @@
+From a4c223947a30d7a95f51917a6728bff57356f6cd Mon Sep 17 00:00:00 2001
+From: Konstantine <shevlakov@132lan.ru>
+Date: Thu, 24 Dec 2026 07:50:32 +0000
+Subject: [PATCH 4/7] log: check stat_buf allocation
+
+do_log() passed a NULL buffer to vsnprintf() on allocation failure.
+---
+ accel-pppd/log.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/accel-pppd/log.c b/accel-pppd/log.c
+index 324ec519..c7848f1e 100644
+--- a/accel-pppd/log.c
++++ b/accel-pppd/log.c
+@@ -77,6 +77,8 @@ static void do_log(int level, const char *fmt, va_list ap, struct ap_session *se
+ 
+ 	if (!stat_buf) {
+ 		stat_buf = _malloc(LOG_MAX_SIZE + 1);
++		if (!stat_buf)
++			return;
+ 		pthread_setspecific(stat_buf_key, stat_buf);
+ 	}
+ 
+-- 
+2.43.0
+

@@ -1,0 +1,38 @@
+From 17755b2b646177f4470bd25f17458e03c3f9d0e2 Mon Sep 17 00:00:00 2001
+From: Konstantine <shevlakov@132lan.ru>
+Date: Thu, 24 Dec 2026 07:50:32 +0000
+Subject: [PATCH 2/7] triton: link libatomic when 64-bit atomics are not native
+
+The mempool counters and time_t start_time are 8 bytes wide.
+---
+ accel-pppd/triton/CMakeLists.txt | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/accel-pppd/triton/CMakeLists.txt b/accel-pppd/triton/CMakeLists.txt
+index 0dc7ba57..d4671f33 100644
+--- a/accel-pppd/triton/CMakeLists.txt
++++ b/accel-pppd/triton/CMakeLists.txt
+@@ -35,6 +35,20 @@ ADD_DEFINITIONS(-DMODULE_PATH="${CMAKE_INSTALL_PREFIX}/lib${LIB_SUFFIX}/accel-pp
+ ADD_LIBRARY(triton SHARED ${sources_c})
+ TARGET_LINK_LIBRARIES(triton dl)
+ 
++# 32-bit targets without native 64-bit atomics (MIPS32, ARMv5) need libatomic
++INCLUDE(CheckCSourceCompiles)
++CHECK_C_SOURCE_COMPILES("
++#include <stdint.h>
++static uint64_t v;
++int main(void)
++{
++	__atomic_add_fetch(&v, 1, __ATOMIC_RELAXED);
++	return (int)__atomic_load_n(&v, __ATOMIC_RELAXED);
++}" HAVE_ATOMIC64)
++IF (NOT HAVE_ATOMIC64)
++	TARGET_LINK_LIBRARIES(triton atomic)
++ENDIF (NOT HAVE_ATOMIC64)
++
+ INSTALL(TARGETS triton
+ 	LIBRARY DESTINATION lib${LIB_SUFFIX}/accel-ppp
+ )
+-- 
+2.43.0
+

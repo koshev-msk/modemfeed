@@ -1,0 +1,52 @@
+From aa6a3bafdf16307ad8608487a57b44a53d212904 Mon Sep 17 00:00:00 2001
+From: Konstantine <shevlakov@132lan.ru>
+Date: Thu, 24 Dec 2026 07:50:32 +0000
+Subject: [PATCH 7/7] log_pgsql: find libpq in non-standard locations
+
+Add PGSQL_SEARCH_PATH and locate libpq-fe.h with find_path().
+---
+ accel-pppd/logs/CMakeLists.txt | 8 ++++++++
+ accel-pppd/logs/log_pgsql.c    | 2 +-
+ 2 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/accel-pppd/logs/CMakeLists.txt b/accel-pppd/logs/CMakeLists.txt
+index 0052e1ae..67bd982f 100644
+--- a/accel-pppd/logs/CMakeLists.txt
++++ b/accel-pppd/logs/CMakeLists.txt
+@@ -44,12 +44,20 @@ IF(LOG_PGSQL_DEPRECATED)
+ 
+ 	find_library(PGSQL_LIBRARY pq
+ 					HINTS ${CMAKE_SOURCE_DIR}/lib/linux/gcc/${BIT}/lib
++					      ${PGSQL_SEARCH_PATH}
+ 					PATHS ${CMAKE_SOURCE_DIR}/lib/linux/gcc/${BIT}/lib
++					      ${PGSQL_SEARCH_PATH}
+ 	)
+ 	IF(NOT PGSQL_LIBRARY)
+ 					message(FATAL_ERROR "${Esc}[31mRequired libpq not found.\n Install libpq-dev and run cmake again${Esc}[m")
+ 	ENDIF(NOT PGSQL_LIBRARY)
+ 
++	find_path(PGSQL_INCLUDE_DIR libpq-fe.h PATH_SUFFIXES postgresql)
++	IF(NOT PGSQL_INCLUDE_DIR)
++		message(FATAL_ERROR "libpq-fe.h not found")
++	ENDIF(NOT PGSQL_INCLUDE_DIR)
++	INCLUDE_DIRECTORIES(${PGSQL_INCLUDE_DIR})
++
+ 	ADD_LIBRARY(log_pgsql SHARED log_pgsql.c)
+ 	TARGET_LINK_LIBRARIES(log_pgsql ${PGSQL_LIBRARY})
+ 	INSTALL(TARGETS log_pgsql
+diff --git a/accel-pppd/logs/log_pgsql.c b/accel-pppd/logs/log_pgsql.c
+index 0fae52bc..94c6d842 100644
+--- a/accel-pppd/logs/log_pgsql.c
++++ b/accel-pppd/logs/log_pgsql.c
+@@ -12,7 +12,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
+-#include <postgresql/libpq-fe.h>
++#include <libpq-fe.h>
+ 
+ #include "triton.h"
+ #include "spinlock.h"
+-- 
+2.43.0
+

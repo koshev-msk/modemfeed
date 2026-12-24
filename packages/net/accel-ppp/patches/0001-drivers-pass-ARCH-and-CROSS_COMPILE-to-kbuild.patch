@@ -1,0 +1,141 @@
+From 7e2f583379d966f2e26de4ab3934621778eda9a5 Mon Sep 17 00:00:00 2001
+From: Konstantine <shevlakov@132lan.ru>
+Date: Thu, 24 Dec 2026 07:50:32 +0000
+Subject: [PATCH 1/7] drivers: pass ARCH and CROSS_COMPILE to kbuild
+
+KARCH and CROSS_COMPILE are forwarded to kernelrelease, modules and modules_install for ipoe, vlan_mon and ppposeq.
+---
+ cmake/install-kernel-module.cmake |  1 +
+ drivers/ipoe/CMakeLists.txt       | 15 +++++++++++++--
+ drivers/ppposeq/CMakeLists.txt    | 13 ++++++++++++-
+ drivers/vlan_mon/CMakeLists.txt   | 13 ++++++++++++-
+ 4 files changed, 38 insertions(+), 4 deletions(-)
+
+diff --git a/cmake/install-kernel-module.cmake b/cmake/install-kernel-module.cmake
+index 1350e7c9..e6e054ff 100644
+--- a/cmake/install-kernel-module.cmake
++++ b/cmake/install-kernel-module.cmake
+@@ -9,6 +9,7 @@ endif ()
+ 
+ set(_install_command
+ 	make -C "${KERNEL_BUILD_DIR}"
++	${KERNEL_MAKE_ARGS}
+ 	"M=${KERNEL_MODULE_BUILD_DIR}"
+ 	modules_install
+ )
+diff --git a/drivers/ipoe/CMakeLists.txt b/drivers/ipoe/CMakeLists.txt
+index 5bbac4f6..a2e533bb 100644
+--- a/drivers/ipoe/CMakeLists.txt
++++ b/drivers/ipoe/CMakeLists.txt
+@@ -3,9 +3,19 @@ if (NOT DEFINED KDIR)
+ 	set(KDIR "/usr/src/linux")
+ endif (NOT DEFINED KDIR)
+ 
++# pass ARCH/CROSS_COMPILE to kbuild only when set, an empty value
++# on the make command line would break native builds
++set(KBUILD_ARGS)
++if (KARCH)
++	list(APPEND KBUILD_ARGS "ARCH=${KARCH}")
++endif ()
++if (CROSS_COMPILE)
++	list(APPEND KBUILD_ARGS "CROSS_COMPILE=${CROSS_COMPILE}")
++endif ()
++
+ # Try to figure out the kernel release once so we can show it before building.
+ execute_process(
+-	COMMAND make -s -C ${KDIR} kernelrelease
++	COMMAND make -s -C ${KDIR} ${KBUILD_ARGS} kernelrelease
+ 	RESULT_VARIABLE IPOE_KERNEL_RELEASE_RESULT
+ 	OUTPUT_VARIABLE IPOE_KERNEL_RELEASE
+ 	OUTPUT_STRIP_TRAILING_WHITESPACE
+@@ -32,7 +42,7 @@ ADD_CUSTOM_COMMAND(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/driver/ipoe.ko
+ 	COMMAND ln -sf ${CMAKE_CURRENT_SOURCE_DIR}/* ${CMAKE_CURRENT_BINARY_DIR}/driver
+ 	COMMAND ln -sf ${CMAKE_BINARY_DIR}/version.h ${CMAKE_CURRENT_BINARY_DIR}/driver
+ 	COMMAND ${CMAKE_COMMAND} -E echo "[ 99%] Generating driver/ipoe.ko for kernel ${IPOE_KERNEL_RELEASE}"
+-	COMMAND make -C ${KDIR} M=${CMAKE_CURRENT_BINARY_DIR}/driver modules
++	COMMAND make -C ${KDIR} ${KBUILD_ARGS} M=${CMAKE_CURRENT_BINARY_DIR}/driver modules
+ 	DEPENDS ipoe.c ipoe.h
+ )
+ 
+@@ -43,6 +53,7 @@ ADD_CUSTOM_TARGET(ipoe_drv ALL
+ IF (NOT DEFINED CPACK_TYPE)
+ 	INSTALL(CODE "
+ 		set(KERNEL_BUILD_DIR [==[${KDIR}]==])
++		set(KERNEL_MAKE_ARGS [==[${KBUILD_ARGS}]==])
+ 		set(KERNEL_MODULE_BUILD_DIR [==[${CMAKE_CURRENT_BINARY_DIR}/driver]==])
+ 		include([==[${CMAKE_SOURCE_DIR}/cmake/install-kernel-module.cmake]==])
+ 	")
+diff --git a/drivers/ppposeq/CMakeLists.txt b/drivers/ppposeq/CMakeLists.txt
+index daeffb11..d1f2e615 100644
+--- a/drivers/ppposeq/CMakeLists.txt
++++ b/drivers/ppposeq/CMakeLists.txt
+@@ -2,11 +2,21 @@ if (NOT DEFINED KDIR)
+ 	set(KDIR "/usr/src/linux")
+ endif (NOT DEFINED KDIR)
+ 
++# pass ARCH/CROSS_COMPILE to kbuild only when set, an empty value
++# on the make command line would break native builds
++set(KBUILD_ARGS)
++if (KARCH)
++	list(APPEND KBUILD_ARGS "ARCH=${KARCH}")
++endif ()
++if (CROSS_COMPILE)
++	list(APPEND KBUILD_ARGS "CROSS_COMPILE=${CROSS_COMPILE}")
++endif ()
++
+ ADD_CUSTOM_COMMAND(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/driver/ppposeq.ko
+ 	COMMAND rm -rf ${CMAKE_CURRENT_BINARY_DIR}/driver
+ 	COMMAND mkdir ${CMAKE_CURRENT_BINARY_DIR}/driver
+ 	COMMAND ln -sf ${CMAKE_CURRENT_SOURCE_DIR}/* ${CMAKE_CURRENT_BINARY_DIR}/driver
+-	COMMAND make -C ${KDIR} M=${CMAKE_CURRENT_BINARY_DIR}/driver modules
++	COMMAND make -C ${KDIR} ${KBUILD_ARGS} M=${CMAKE_CURRENT_BINARY_DIR}/driver modules
+ 	DEPENDS ppposeq.c ppposeq.h
+ )
+ 
+@@ -17,6 +27,7 @@ ADD_CUSTOM_TARGET(ppposeq_drv ALL
+ IF (NOT DEFINED CPACK_TYPE)
+ 	INSTALL(CODE "
+ 		set(KERNEL_BUILD_DIR [==[${KDIR}]==])
++		set(KERNEL_MAKE_ARGS [==[${KBUILD_ARGS}]==])
+ 		set(KERNEL_MODULE_BUILD_DIR [==[${CMAKE_CURRENT_BINARY_DIR}/driver]==])
+ 		include([==[${CMAKE_SOURCE_DIR}/cmake/install-kernel-module.cmake]==])
+ 	")
+diff --git a/drivers/vlan_mon/CMakeLists.txt b/drivers/vlan_mon/CMakeLists.txt
+index 5269805d..7574a56d 100644
+--- a/drivers/vlan_mon/CMakeLists.txt
++++ b/drivers/vlan_mon/CMakeLists.txt
+@@ -2,12 +2,22 @@ if (NOT DEFINED KDIR)
+ 	set(KDIR "/usr/src/linux")
+ endif (NOT DEFINED KDIR)
+ 
++# pass ARCH/CROSS_COMPILE to kbuild only when set, an empty value
++# on the make command line would break native builds
++set(KBUILD_ARGS)
++if (KARCH)
++	list(APPEND KBUILD_ARGS "ARCH=${KARCH}")
++endif ()
++if (CROSS_COMPILE)
++	list(APPEND KBUILD_ARGS "CROSS_COMPILE=${CROSS_COMPILE}")
++endif ()
++
+ ADD_CUSTOM_COMMAND(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/driver/vlan_mon.ko
+ 	COMMAND rm -rf ${CMAKE_CURRENT_BINARY_DIR}/driver
+ 	COMMAND mkdir ${CMAKE_CURRENT_BINARY_DIR}/driver
+ 	COMMAND ln -sf ${CMAKE_CURRENT_SOURCE_DIR}/* ${CMAKE_CURRENT_BINARY_DIR}/driver
+ 	COMMAND ln -sf ${CMAKE_BINARY_DIR}/version.h ${CMAKE_CURRENT_BINARY_DIR}/driver
+-	COMMAND make -C ${KDIR} M=${CMAKE_CURRENT_BINARY_DIR}/driver modules
++	COMMAND make -C ${KDIR} ${KBUILD_ARGS} M=${CMAKE_CURRENT_BINARY_DIR}/driver modules
+ 	DEPENDS vlan_mon.c vlan_mon.h
+ )
+ 
+@@ -18,6 +28,7 @@ ADD_CUSTOM_TARGET(vlan_mon_drv ALL
+ if (NOT DEFINED CPACK_TYPE)
+ 	INSTALL(CODE "
+ 		set(KERNEL_BUILD_DIR [==[${KDIR}]==])
++		set(KERNEL_MAKE_ARGS [==[${KBUILD_ARGS}]==])
+ 		set(KERNEL_MODULE_BUILD_DIR [==[${CMAKE_CURRENT_BINARY_DIR}/driver]==])
+ 		include([==[${CMAKE_SOURCE_DIR}/cmake/install-kernel-module.cmake]==])
+ 	")
+-- 
+2.43.0
+

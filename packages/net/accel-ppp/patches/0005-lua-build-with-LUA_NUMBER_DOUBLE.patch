@@ -1,5 +1,15 @@
+From 6ae56829b725f606d8d8c2cd3c755740d8bf4717 Mon Sep 17 00:00:00 2001
+From: Konstantine <shevlakov@132lan.ru>
+Date: Thu, 24 Dec 2026 07:50:32 +0000
+Subject: [PATCH 5/7] lua: build with LUA_NUMBER_DOUBLE
+
+Also silence -Wmisleading-indentation in lua_bit.c.
+---
+ accel-pppd/lua/CMakeLists.txt | 2 ++
+ 1 file changed, 2 insertions(+)
+
 diff --git a/accel-pppd/lua/CMakeLists.txt b/accel-pppd/lua/CMakeLists.txt
-index adf5ed2..def2963 100644
+index adf5ed25..def2963d 100644
 --- a/accel-pppd/lua/CMakeLists.txt
 +++ b/accel-pppd/lua/CMakeLists.txt
 @@ -7,6 +7,8 @@ SET(sources
@@ -11,3 +21,6 @@ index adf5ed2..def2963 100644
  ADD_LIBRARY(luasupp SHARED ${sources})
  TARGET_LINK_LIBRARIES(luasupp ${LUA_LIBRARIES})
  
+-- 
+2.43.0
+
