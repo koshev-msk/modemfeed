@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=lcd160x
-PKG_VERSION:=0.0.1
+PKG_VERSION:=0.0.2
 PKG_RELEASE:=1
 
 PKG_MAINTAINER:=Konstantine <shevlakov@132lan.ru>
@@ -12,7 +12,7 @@ include $(INCLUDE_DIR)/package.mk
 define Package/lcd160x
   SECTION:=utils
   CATEGORY:=Utilities
-  TITLE:=Print text via i2c to lcd160x displays
+  TITLE:=Print text via i2c to lcd160x/lcd200x displays
   DEPENDS:=+kmod-i2c-core +LCD_FTDI:libftdi1
 endef
 

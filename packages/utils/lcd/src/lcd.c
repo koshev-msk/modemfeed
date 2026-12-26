@@ -1,5 +1,5 @@
 /*
- * lcd - output text to LCD1602 / LCD1604 via PCF8574 I2C adapter,
+ * lcd - output text to LCD1602/LCD1604/LCD2002/LCD2004 via PCF8574 I2C adapter,
  *       using /dev/i2c-N or FT232H (libftdi1) as USB-I2C bridge.
  *
  * Build: cc -O2 -Wall -o lcd lcd.c
@@ -36,7 +36,7 @@
 #define LCD_BACKLIGHT 0x08
 
 #define MAX_LINES 4
-#define COLS      16
+#define MAX_COLS  20
 
 static int usb, cur_addr;
 
@@ -271,7 +271,7 @@ static int lcd_set_cursor(int fd, int row, int col)
 {
 	if (row < 0 || row > 3)
 		return -1;
-	if (lcd_cmd(fd, 0x80 | row_base[row] | (col & 0x0F)))
+	if (lcd_cmd(fd, 0x80 | row_base[row] | (col & 0x1F)))
 		return -1;
 	return 0;
 }
@@ -286,7 +286,7 @@ static int lcd_print(int fd, const char *s)
 	return 0;
 }
 
-static void usage(const char *prog)
+static void usage(const char *prog, int cols)
 {
 	fprintf(stderr,
 "Usage: %s [options]\n"
@@ -305,8 +305,10 @@ static void usage(const char *prog)
 "  -d addr       PCF8574 I2C address, hex or decimal (0x27 or 39).\n"
 "                Default 0x27. Common: 0x27 (TI PCF8574T),\n"
 "                0x3F (NXP PCF8574AT).\n"
-"  -r rows       Number of display rows: 2 for LCD1602 (default),\n"
-"                4 for LCD1604.\n"
+"  -r rows       Number of display rows: 2 for LCD1602/LCD2002 (default),\n"
+"                4 for LCD1604/LCD2004.\n"
+"  -w cols       Number of columns: 16 for LCD1602/1604 (default),\n"
+"                20 for LCD2002/2004.\n"
 "  -t N#text     Write text to line N (0-based). Examples:\n"
 "                  -t \"0#Hello\"    line 0 = \"Hello\"\n"
 "                  -t \"2#1604\"     line 2 = \"1604\"\n"
@@ -332,7 +334,7 @@ static void usage(const char *prog)
 "  0  success\n"
 "  1  transport or LCD communication error\n"
 "  2  command-line argument error\n",
-		prog, COLS, COLS,
+		prog, cols, cols,
 		prog, prog, prog, prog, prog);
 }
 
@@ -370,7 +372,9 @@ static int parse_t(const char *arg, int *row, const char **text)
 
 int main(int argc, char **argv)
 {
-	int bus = 0, addr = 0x27, rows = 2, fd = -1;
+	int bus = 0, addr = 0x27, rows = 2, cols = 16, fd = -1;
+	char wrapbuf[MAX_LINES][MAX_COLS + 1];
+	int wrapnext = 0;
 	int usb_bus = -1, usb_dev = -1;
 	const char *lines[MAX_LINES] = { NULL, NULL, NULL, NULL };
 	int do_clear = 0;
@@ -382,13 +386,14 @@ int main(int argc, char **argv)
 		{ "bus",   required_argument, NULL, 'B' },
 		{ "addr",  required_argument, NULL, 'd' },
 		{ "rows",  required_argument, NULL, 'r' },
+		{ "cols",  required_argument, NULL, 'w' },
 		{ "text",  required_argument, NULL, 't' },
 		{ "clear", no_argument,       NULL, 'c' },
 		{ "help",  no_argument,       NULL, 'h' },
 		{ NULL, 0, NULL, 0 }
 	};
 
-	while ((i = getopt_long(argc, argv, "u::B:d:r:t:ch",
+	while ((i = getopt_long(argc, argv, "u::B:d:r:w:t:ch",
 	                        longopts, NULL)) != -1) {
 		switch (i) {
 		case 'u':
@@ -397,7 +402,7 @@ int main(int argc, char **argv)
 				if (sscanf(optarg, "%d:%d", &usb_bus, &usb_dev) != 2) {
 					fprintf(stderr, "%s: -u expects bus:dev, got '%s'\n",
 						argv[0], optarg);
-					usage(argv[0]);
+					usage(argv[0], cols);
 					return 2;
 				}
 			}
@@ -413,10 +418,19 @@ int main(int argc, char **argv)
 			if (rows != 2 && rows != 4) {
 				fprintf(stderr, "%s: -r expects 2 or 4, got '%s'\n",
 					argv[0], optarg);
-				usage(argv[0]);
+				usage(argv[0], cols);
 				return 2;
 			}
 			break;
+		case 'w':
+			cols = atoi(optarg);
+			if (cols < 1 || cols > MAX_COLS) {
+				fprintf(stderr, "%s: -w expects 1..%d, got '%s'\n",
+					argv[0], MAX_COLS, optarg);
+				usage(argv[0], cols);
+				return 2;
+			}
+			break;		
 		case 't': {
 			int row;
 			const char *txt;
@@ -424,23 +438,22 @@ int main(int argc, char **argv)
 				fprintf(stderr,
 					"%s: -t expects N#text or text, got '%s'\n",
 					argv[0], optarg);
-				usage(argv[0]);
+				usage(argv[0], cols);
 				return 2;
 			}
 			if (row >= 0) {
 				lines[row] = txt;
 			} else {
 				int start = 0, len = (int)strlen(txt), pos = 0;
-				while (start < MAX_LINES && lines[start])
+				while (start < rows && lines[start])
 					start++;
-				while (pos < len && start < MAX_LINES) {
-					static char buf[MAX_LINES][COLS + 1];
+				while (pos < len && start < rows && wrapnext < MAX_LINES) {
 					int n = len - pos;
-					if (n > COLS)
-						n = COLS;
-					memcpy(buf[start], txt + pos, n);
-					buf[start][n] = '\0';
-					lines[start] = buf[start];
+					if (n > cols) n = cols;
+					memcpy(wrapbuf[wrapnext], txt + pos, n);
+					wrapbuf[wrapnext][n] = '\0';
+					lines[start] = wrapbuf[wrapnext];
+					wrapnext++;
 					pos += n;
 					start++;
 				}
@@ -455,10 +468,10 @@ int main(int argc, char **argv)
 			do_clear = 1;
 			break;
 		case 'h':
-			usage(argv[0]);
+			usage(argv[0], cols);
 			return 0;
 		default:
-			usage(argv[0]);
+			usage(argv[0], cols);
 			return 2;
 		}
 	}
@@ -466,7 +479,7 @@ int main(int argc, char **argv)
 	if (optind < argc) {
 		fprintf(stderr, "%s: unexpected argument '%s'\n",
 			argv[0], argv[optind]);
-		usage(argv[0]);
+		usage(argv[0], cols);
 		return 2;
 	}
 
@@ -477,10 +490,10 @@ int main(int argc, char **argv)
 				argv[0], i, rows);
 			return 2;
 		}
-		if (lines[i] && strlen(lines[i]) > COLS)
+		if (lines[i] && strlen(lines[i]) > (size_t)cols)
 			fprintf(stderr,
 				"%s: line %d exceeds %d chars, will be truncated\n",
-				argv[0], i, COLS);
+				argv[0], i, cols);
 	}
 
 	if (usb) {
@@ -504,14 +517,6 @@ int main(int argc, char **argv)
 	if (lcd_init(fd)) {
 		fprintf(stderr, "lcd: init failed\n");
 		goto fail;
-	}
-
-	if (rows == 4) {
-		if (lcd_cmd(fd, 0x28)) {
-			fprintf(stderr, "lcd: 4-line mode set failed\n");
-			goto fail;
-		}
-		usleep(2000);
 	}
 
 	if (do_clear) {
