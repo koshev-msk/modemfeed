@@ -1200,12 +1200,8 @@ static void try_open_device(void)
         break;
     }
 
-    if (mbim) {
+    if (mbim)
         flags |= QMI_DEVICE_OPEN_FLAGS_MBIM;
-    } else {
-        flags |= QMI_DEVICE_OPEN_FLAGS_NET_802_3 |
-                 QMI_DEVICE_OPEN_FLAGS_NET_NO_QOS_HEADER;
-    }
 
     qmi_device_open(device, flags, 15, NULL,
         (GAsyncReadyCallback)on_device_open, NULL);
