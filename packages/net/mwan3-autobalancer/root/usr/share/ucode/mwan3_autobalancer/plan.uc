@@ -6,19 +6,26 @@
 import { DEFAULTS, new_state, quality, targets, integerize, needs_apply } from 'mwan3_autobalancer.model';
 import { vmap_rules, widths, name_by_id, rebuild_batch } from 'mwan3_autobalancer.chain';
 
-// Усредняем track_ip, у которых есть живой замер. Нет данных -> null.
+// Усредняем живые track_ip. Мёртвые цели учитываем как 100% потерь,
+// иначе потеря одного из нескольких track_ip выглядела бы как здоровый линк.
+// Если живых замеров нет -> null.
 export function sample_of(st) {
 	if (st == null || st.status != 'online')
 		return null;
+	let tracks = st.track_ip ?? [];
+	if (!length(tracks))
+		return null;
 	let n = 0, lat = 0.0, loss = 0.0;
-	for (let t in (st.track_ip ?? [])) {
-		if (t.status != 'up' || !(t.latency > 0))
-			continue;
-		n++;
-		lat += t.latency;
-		loss += (t.packetloss ?? 0);
+	for (let t in tracks) {
+		if (t.status == 'up' && t.latency > 0) {
+			n++;
+			lat += t.latency;
+			loss += (t.packetloss ?? 0);
+		} else {
+			loss += 100;
+		}
 	}
-	return n ? { latency: lat / n, loss: loss / n } : null;
+	return n ? { latency: lat / n, loss: loss / length(tracks) } : null;
 };
 
 function rule_members(inp, vr) {
@@ -38,10 +45,20 @@ function fq(q) { return (q == null) ? '-' : sprintf('%.2f', q); }
 
 export function plan(inp, cfg, states) {
 	cfg = cfg ?? DEFAULTS;
+	let status = inp.status ?? {};
 	let vrs = vmap_rules(inp.doc), lines = [], parts = [], weights = {}, any = false, q = {};
 
 	if (!length(vrs))
-		return { batch: null, lines: ['rule not exitst in numgen/vmap (one member or unknown form)'], summary: 'no vmap' };
+		return { batch: null, lines: ['rule not found in numgen/vmap (one member or unknown form)'], summary: 'no vmap' };
+
+	// Сбросить накопленное EWMA у интерфейсов, которые сейчас не online:
+	// после возврата линка baseline не должен опираться на старые замеры.
+	let stale = [];
+	for (let name, st in states)
+		if (status[name]?.status != 'online')
+			push(stale, name);
+	for (let name in stale)
+		delete states[name];
 
 	for (let n = 0; n < length(vrs); n++) {
 		let vr = vrs[n], rm = rule_members(inp, vr);
@@ -50,19 +67,38 @@ export function plan(inp, cfg, states) {
 			push(parts, `${n}:пропуск`);
 			continue;
 		}
+		if (cfg.total < length(rm.names)) {
+			push(lines, sprintf('rule %d: total %d < %d members, rule skipped', n, cfg.total, length(rm.names)));
+			push(parts, `${n}:skip(total<members)`);
+			continue;
+		}
+		let missing = [];
 		for (let i = 0; i < length(rm.names); i++) {
 			let name = rm.names[i];
 			if (!exists(q, name)) {
 				if (!exists(states, name))
 					states[name] = new_state();
-				q[name] = quality(sample_of((inp.status ?? {})[name]), states[name], cfg);
+				q[name] = quality(sample_of(status[name]), states[name], cfg);
 			}
+			if (q[name] == null && index(missing, name) < 0)
+				push(missing, name);
 			rm.list[i].q = q[name];
+		}
+		if (length(missing)) {
+			for (let name in missing)
+				push(lines, sprintf('rule %d: %s has no telemetry, rule skipped', n, name));
+			push(parts, `${n}:skip(no data)`);
+			continue;
 		}
 
 		let t = targets(rm.list, cfg.total), w = integerize(t, cfg.total), cur = widths(vr);
+		if (t == null || w == null) {
+			push(lines, sprintf('rule %d: cannot build integer weights, rule skipped', n));
+			push(parts, `${n}:skip(weights)`);
+			continue;
+		}
 		for (let i = 0; i < length(rm.names); i++)
-			push(lines, sprintf('правило %d: %s вес %d (цель %.1f из %d) q=%s', n, rm.names[i], cur[i], t[i], cfg.total, fq(rm.list[i].q)));
+			push(lines, sprintf('rule %d: %s weight %d (target %.1f of %d) q=%s', n, rm.names[i], cur[i], t[i], cfg.total, fq(rm.list[i].q)));
 
 		let apply = (vr.mod != cfg.total) || needs_apply(cur, t, cfg.total, cfg.hyst);
 		push(parts, `${n}:` + join(',', map(rm.names, (nm, i) => `${nm}=${w[i]}`)) + (apply ? '*' : ''));

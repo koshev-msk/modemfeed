@@ -11,6 +11,7 @@ export const DEFAULTS = {
 	loss_alpha: 0.1, // EWMA потерь: одиночный потерянный пинг почти не виден
 	loss_free: 5,    // сглаженные потери до 5% штрафа не дают
 	loss_div: 50,    // каждые 50% сверх порога снимают весь вес (с запасом 0.9)
+	min_base: 5.0,   // минимальная база задержки (мс), чтобы 1-2 мс не давали шум
 	hyst:     1.0    // применять, когда цель ушла от живого веса на >= 1 шаг
 };
 
@@ -31,7 +32,8 @@ export function quality(sample, st, cfg) {
 		? st.lat
 		: st.base + (st.lat - st.base) * cfg.drift;
 
-	let r = (st.lat * 1.0) / st.base;
+	let base = st.base < (cfg.min_base ?? 0) ? (cfg.min_base ?? 0) : st.base;
+	let r = (st.lat * 1.0) / (base > 0 ? base : 1);
 	let q_lat = (r <= cfg.lat_free) ? 1 : cfg.lat_free / r;
 
 	let loss = (sample.loss ?? 0) * 1.0;
@@ -43,19 +45,27 @@ export function quality(sample, st, cfg) {
 	return q_lat * q_loss;
 };
 
-// members: [{ base (вес из uci), q (или null) }] -> вещественные цели в масштабе total
+// members: [{ base (вес из uci), q }] -> вещественные цели в масштабе total.
+// Если у кого-то нет данных (q == null), возвращаем null: вызывающий код должен
+// оставить цепочку без изменений, а не считать такой линк идеальным.
 export function targets(members, total) {
 	let sum = 0, t = [];
+	for (let m in members) {
+		if (m.q == null)
+			return null;
+		sum += m.base * m.q;
+	}
 	for (let m in members)
-		sum += m.base * (m.q == null ? 1 : m.q);
-	for (let m in members)
-		push(t, sum > 0 ? (total * 1.0) * m.base * (m.q == null ? 1 : m.q) / sum : (total * 1.0) / length(members));
+		push(t, sum > 0 ? (total * 1.0) * m.base * m.q / sum : (total * 1.0) / length(members));
 	return t;
 };
 
-// Метод наибольших остатков, минимум 1 на участника
+// Метод наибольших остатков, минимум 1 на участника.
+// Если total меньше числа участников, сумму total набрать невозможно -> null.
 export function integerize(t, total) {
 	let n = length(t), w = [], r = [], s = 0;
+	if (t == null || n == 0 || total < n)
+		return null;
 	for (let i = 0; i < n; i++) {
 		let f = int(t[i]);
 		push(w, f < 1 ? 1 : f);
@@ -75,7 +85,7 @@ export function integerize(t, total) {
 		if (w[b] <= 1) break;
 		w[b]--; s--;
 	}
-	return w;
+	return s == total ? w : null;
 };
 
 // cur: ширины диапазонов в живой цепочке (любой масштаб)

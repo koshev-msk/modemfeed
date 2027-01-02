@@ -11,11 +11,13 @@ Is ucode and shell implementation of https://github.com/AlexStarc/mwan3-autobala
 3. Scales each member's configured uci `weight` by its quality factor and rounds the result to a small total (default 20, i.e. 5% steps).
 4. If the result differs enough from the live chain (hysteresis), rewrites the `numgen ... vmap` rule of `mwan3_policy_<name>` in **one atomic nft transaction** (`flush` + `add` in a single batch). All other rules, including last-resort, are re-added unchanged. Both `numgen inc` and `numgen random` are supported.
 
+The EWMA state is saved in `/var/run/mwan3-autobalancer.state`, so it survives a service restart (but not a reboot). A link that leaves the `online` state has its EWMA reset, so a returning link is measured from a fresh baseline.
+
 ## Safety
 
 - **Observe mode is the default**: decisions are logged, nothing is changed.
 - **Level-triggered**: if mwan3 rebuilds the chain (ifup/ifdown), the next pass or the hotplug poke restores the adjusted weights.
-- Unrecognized chain shape, unknown member or missing data: the chain is left untouched.
+- Unrecognized chain shape, unknown member or missing data: the affected rule is skipped and the chain is left untouched.
 - On stop (SIGTERM) the original uci weights are restored. procd respawns the daemon after a crash.
 
 ## Requirements
@@ -44,6 +46,8 @@ uci commit mwan3 && mwan3 restart
 
 Recommended rollout: `enabled=1`, keep `observe=1`, watch `logread | grep -i autobalancer`, then set `observe=0`.
 
+`/etc/init.d/mwan3-autobalancer reload` (also triggered by `uci commit` for `mwan3_autobalancer`) sends SIGHUP: the daemon re-reads the config and reschedules its timer without restarting.
+
 ## Configuration (`/etc/config/mwan3_autobalancer`)
 
 | Option     | Default    | Meaning                                                            |
@@ -52,7 +56,7 @@ Recommended rollout: `enabled=1`, keep `observe=1`, watch `logread | grep -i aut
 | `observe`  | `1`        | Log decisions only, do not touch the chain                         |
 | `policy`   | `balanced` | mwan3 policy name                                                  |
 | `interval` | `30`       | Seconds between passes (minimum 5)                                 |
-| `total`    | `20`       | Sum of integer weights in the chain (step = 100/total %)           |
+| `total`    | `20`       | Sum of integer weights in the chain (step = 100/total %); must be at least the number of members in each vmap rule, otherwise that rule is skipped |
 | `hyst`     | `1.0`      | Apply when a target is off by at least this many steps             |
 
 With `numgen random` finer steps are fine, e.g. `total=100`, `hyst=5`. With `numgen inc` keep `total` small, because connections are handed out in runs of up to `total`.
@@ -75,12 +79,11 @@ Object `mwan3_autobalancer`:
 `ab-stats.sh` appends one CSV row per run: chain weights, per-link status/latency/loss, interface byte counters, connection counts per mark, daemon RSS and CPU ticks.
 
 ```sh
-cp ab-stats.sh /root/ && chmod +x /root/ab-stats.sh
-(crontab -l 2>/dev/null; echo '* * * * * /root/ab-stats.sh >/dev/null 2>&1') | crontab -
+(crontab -l 2>/dev/null; echo '* * * * * /usr/share/ab-stats.sh >/dev/null 2>&1') | crontab -
 /etc/init.d/cron enable && /etc/init.d/cron restart
 ```
 
 Data goes to `/tmp/ab-stats.csv` (RAM, trimmed to the last 8000 rows, lost on reboot).
 
 ## Thanks
-To idea thakns https://github.com/AlexStarc
+Thanks to https://github.com/AlexStarc for the idea.

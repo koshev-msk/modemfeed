@@ -22,3 +22,7 @@ start_service() {
 service_triggers() {
 	procd_add_reload_trigger mwan3_autobalancer
 }
+
+reload_service() {
+	procd_send_signal mwan3-autobalancer '*' HUP 2>/dev/null
+}
