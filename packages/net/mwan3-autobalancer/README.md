@@ -78,9 +78,9 @@ Pure model, chain and plan logic is covered by host `ucode` tests (no router I/O
 UCODE=/path/to/ucode ./tests/run.sh
 ```
 
-## ToDo
+## LuCI
 
-- LuCI page.
+The companion package `luci-app-mwan3-autobalancer` provides a settings page and a status/statistics tab in LuCI.
 
 ## Statistics collector (optional)
 

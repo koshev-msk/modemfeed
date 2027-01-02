@@ -1,0 +1,19 @@
+{
+	"luci-app-mwan3-autobalancer": {
+		"description": "Grant access to MWAN3 Autobalancer configuration and statistics",
+		"read": {
+			"ubus": {
+				"mwan3_autobalancer": [ "status" ],
+				"uci": [ "changes", "get" ]
+			},
+			"uci": [ "mwan3_autobalancer", "mwan3" ]
+		},
+		"write": {
+			"ubus": {
+				"luci": [ "setInitAction" ],
+				"uci": [ "add", "apply", "confirm", "delete", "order", "rename", "set" ]
+			},
+			"uci": [ "mwan3_autobalancer" ]
+		}
+	}
+}

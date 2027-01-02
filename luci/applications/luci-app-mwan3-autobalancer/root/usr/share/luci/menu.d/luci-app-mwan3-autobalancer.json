@@ -1,0 +1,26 @@
+{
+	"admin/network/mwan3/autobalancer": {
+		"title": "Autobalancer",
+		"order": 57,
+		"action": {
+			"type": "view",
+			"path": "mwan3/network/autobalancer"
+		},
+		"depends": {
+			"acl": [ "luci-app-mwan3-autobalancer" ],
+			"uci": { "mwan3_autobalancer": true }
+		}
+	},
+	"admin/status/mwan3/autobalancer": {
+		"title": "Autobalancer",
+		"order": 22,
+		"action": {
+			"type": "view",
+			"path": "mwan3/status/autobalancer"
+		},
+		"depends": {
+			"acl": [ "luci-app-mwan3-autobalancer" ],
+			"uci": { "mwan3_autobalancer": true }
+		}
+	}
+}

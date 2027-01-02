@@ -1,0 +1,141 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Last-Translator: Konstantine Shevlakov <shevlakov@132lan.ru>\n"
+
+msgid "Autobalancer"
+msgstr "Автобалансер"
+
+msgid "MWAN3 Autobalancer"
+msgstr "MWAN3 Автобалансер"
+
+msgid "Adaptive weight controller for mwan3-nft based on link latency and loss. Saving settings restarts the service."
+msgstr "Адаптивное управление весами mwan3-nft на основе задержки и потерь. Сохранение настроек перезапускает сервис."
+
+msgid "Enable"
+msgstr "Включить"
+
+msgid "Start the autobalancer daemon."
+msgstr "Запускать демон автобалансера."
+
+msgid "Observe only"
+msgstr "Только наблюдение"
+
+msgid "Log decisions without changing nft weights."
+msgstr "Записывать решения в лог без изменения весов nft."
+
+msgid "Policy"
+msgstr "Политика"
+
+msgid "mwan3 policy to balance. It should have at least two members with check_quality enabled."
+msgstr "Политика mwan3 для балансировки. В ней должно быть минимум два участника с включённым check_quality."
+
+msgid "Interval (seconds)"
+msgstr "Интервал (секунды)"
+
+msgid "Seconds between passes (minimum 5)."
+msgstr "Секунд между проходами (минимум 5)."
+
+msgid "Total weight"
+msgstr "Суммарный вес"
+
+msgid "Sum of integer weights in the nft chain. Must be at least the number of members in each rule."
+msgstr "Сумма целочисленных весов в цепочке nft. Должна быть не меньше числа участников каждого правила."
+
+msgid "Hysteresis"
+msgstr "Гистерезис"
+
+msgid "Apply a new weight only when the target deviates by at least this many weight steps."
+msgstr "Применять новый вес, только если цель отклонилась как минимум на столько шагов веса."
+
+msgid "Failed to restart mwan3-autobalancer: %s"
+msgstr "Не удалось перезапустить mwan3-autobalancer: %s"
+
+msgid "Status"
+msgstr "Состояние"
+
+msgid "Rules"
+msgstr "Правила"
+
+msgid "Mode"
+msgstr "Режим"
+
+msgid "Active"
+msgstr "Активный"
+
+msgid "Interval"
+msgstr "Интервал"
+
+msgid "Last apply"
+msgstr "Последнее применение"
+
+msgid "Applied count"
+msgstr "Применений"
+
+msgid "Last decision"
+msgstr "Последнее решение"
+
+msgid "Last error"
+msgstr "Последняя ошибка"
+
+msgid "Autobalancer status is unavailable. Make sure the service is running."
+msgstr "Состояние автобалансера недоступно. Убедитесь, что сервис запущен."
+
+msgid "Open settings"
+msgstr "Открыть настройки"
+
+msgid "Observe mode: decisions are logged only; nft weights are not changed."
+msgstr "Режим наблюдения: решения только пишутся в лог, веса nft не меняются."
+
+msgid "No numgen/vmap rules found in the policy chain."
+msgstr "В цепочке политики не найдено правил numgen/vmap."
+
+msgid "No decision has been made yet."
+msgstr "Решение ещё не принималось."
+
+msgid "Rule %d"
+msgstr "Правило %d"
+
+msgid "Interface"
+msgstr "Интерфейс"
+
+msgid "Quality (q)"
+msgstr "Качество (q)"
+
+msgid "Current weight"
+msgstr "Текущий вес"
+
+msgid "Target weight"
+msgstr "Целевой вес"
+
+msgid "New weight"
+msgstr "Новый вес"
+
+msgid "No members"
+msgstr "Нет участников"
+
+msgid "Would apply"
+msgstr "Будет применено"
+
+msgid "Apply"
+msgstr "Применить"
+
+msgid "No change"
+msgstr "Без изменений"
+
+msgid "Skipped"
+msgstr "Пропущено"
+
+msgid "No telemetry for: %s"
+msgstr "Нет телеметрии для: %s"
+
+msgid "Total weight (%d) is less than the number of members (%d)."
+msgstr "Суммарный вес (%d) меньше числа участников (%d)."
+
+msgid "Unable to build integer weights."
+msgstr "Не удалось построить целочисленные веса."
+
+msgid "MultiWAN Manager - Autobalancer"
+msgstr "MultiWAN Manager - Автобалансер"
