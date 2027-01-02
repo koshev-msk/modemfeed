@@ -46,10 +46,10 @@ function fq(q) { return (q == null) ? '-' : sprintf('%.2f', q); }
 export function plan(inp, cfg, states) {
 	cfg = cfg ?? DEFAULTS;
 	let status = inp.status ?? {};
-	let vrs = vmap_rules(inp.doc), lines = [], parts = [], weights = {}, any = false, q = {};
+	let vrs = vmap_rules(inp.doc), lines = [], parts = [], weights = {}, any = false, q = {}, info = [];
 
 	if (!length(vrs))
-		return { batch: null, lines: ['rule not found in numgen/vmap (one member or unknown form)'], summary: 'no vmap' };
+		return { batch: null, lines: ['rule not found in numgen/vmap (one member or unknown form)'], summary: 'no vmap', info: [] };
 
 	// Сбросить накопленное EWMA у интерфейсов, которые сейчас не online:
 	// после возврата линка baseline не должен опираться на старые замеры.
@@ -65,11 +65,13 @@ export function plan(inp, cfg, states) {
 		if (rm.error) {
 			push(lines, `rule ${n}: ${rm.error}`);
 			push(parts, `${n}:пропуск`);
+			push(info, { rule: n, error: rm.error });
 			continue;
 		}
 		if (cfg.total < length(rm.names)) {
 			push(lines, sprintf('rule %d: total %d < %d members, rule skipped', n, cfg.total, length(rm.names)));
 			push(parts, `${n}:skip(total<members)`);
+			push(info, { rule: n, skipped: 'total < members', total: cfg.total, members: length(rm.names) });
 			continue;
 		}
 		let missing = [];
@@ -88,6 +90,7 @@ export function plan(inp, cfg, states) {
 			for (let name in missing)
 				push(lines, sprintf('rule %d: %s has no telemetry, rule skipped', n, name));
 			push(parts, `${n}:skip(no data)`);
+			push(info, { rule: n, skipped: 'no data', missing });
 			continue;
 		}
 
@@ -95,13 +98,18 @@ export function plan(inp, cfg, states) {
 		if (t == null || w == null) {
 			push(lines, sprintf('rule %d: cannot build integer weights, rule skipped', n));
 			push(parts, `${n}:skip(weights)`);
+			push(info, { rule: n, skipped: 'cannot build weights' });
 			continue;
 		}
-		for (let i = 0; i < length(rm.names); i++)
+		let members_info = [];
+		for (let i = 0; i < length(rm.names); i++) {
 			push(lines, sprintf('rule %d: %s weight %d (target %.1f of %d) q=%s', n, rm.names[i], cur[i], t[i], cfg.total, fq(rm.list[i].q)));
+			push(members_info, { iface: rm.names[i], weight: w[i], target: t[i], q: rm.list[i].q, current: cur[i] });
+		}
 
 		let apply = (vr.mod != cfg.total) || needs_apply(cur, t, cfg.total, cfg.hyst);
 		push(parts, `${n}:` + join(',', map(rm.names, (nm, i) => `${nm}=${w[i]}`)) + (apply ? '*' : ''));
+		push(info, { rule: n, apply, members: members_info });
 		if (apply) {
 			weights[n] = w;
 			any = true;
@@ -111,7 +119,8 @@ export function plan(inp, cfg, states) {
 	return {
 		batch: any ? rebuild_batch(inp.doc, inp.chain, weights) : null,
 		lines,
-		summary: join(' ', parts)
+		summary: join(' ', parts),
+		info
 	};
 };
 

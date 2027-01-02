@@ -69,47 +69,32 @@ export function widths(vr) {
 	return map(vr.entries, e => e.hi - e.lo + 1);
 };
 
-// Новый batch: flush + add всех правил цепочки по порядку, у vmap-правил подменены
-// диапазоны и mod. weights: { <индекс vmap-правила>: [w1, w2, ...] } в порядке entries.
+// Атомарно заменяет только указанные vmap-правила по handle (`replace rule`).
+// Остальные правила цепочки, включая last-resort и счётчики, не трогаем.
+// Если handle устарел (mwan3 перестроил цепочку), nft отклонит весь batch.
+// weights: { <индекс vmap-правила>: [w1, w2, ...] } в порядке entries.
 // Возвращает строку JSON для `nft -j -f -` или null при несоответствии.
 export function rebuild_batch(doc, chain, weights) {
-	let vrs = vmap_rules(doc), batch = [], fam, tbl;
+	let vrs = vmap_rules(doc), batch = [];
 
-	for (let item in doc.nftables) {
-		if (item.chain?.name == chain) { fam = item.chain.family; tbl = item.chain.table; }
-	}
-	if (fam == null)
-		return null;
-
-	push(batch, { flush: { chain: { family: fam, table: tbl, name: chain } } });
-
-	let ri = 0;
-	for (let item in doc.nftables) {
-		if (item.rule == null)
+	for (let n = 0; n < length(vrs); n++) {
+		let w = weights[n];
+		if (w == null)
 			continue;
-		let r = clone(item.rule);
-		delete r.handle;
+		let vr = vrs[n];
+		if (vr.rule.handle == null || vr.rule.chain != chain || length(w) != length(vr.entries))
+			return null;
 
-		for (let n = 0; n < length(vrs); n++) {
-			if (sprintf('%J', vrs[n].rule) != sprintf('%J', item.rule))
-				continue;
-			let w = weights[n];
-			if (w == null)
-				break;
-			if (length(w) != length(vrs[n].entries))
+		let r = clone(vr.rule), set = [], run = 0;
+		for (let i = 0; i < length(w); i++) {
+			if (w[i] < 1)
 				return null;
-			let set = [], run = 0;
-			for (let i = 0; i < length(w); i++) {
-				if (w[i] < 1)
-					return null;
-				push(set, [{ range: [run, run + w[i] - 1] }, { jump: { target: vrs[n].entries[i].target } }]);
-				run += w[i];
-			}
-			r.expr[vrs[n].vi].vmap.data.set = set;
-			r.expr[vrs[n].vi].vmap.key.numgen.mod = run;
-			break;
+			push(set, [{ range: [run, run + w[i] - 1] }, { jump: { target: vr.entries[i].target } }]);
+			run += w[i];
 		}
-		push(batch, { add: { rule: r } });
+		r.expr[vr.vi].vmap.data.set = set;
+		r.expr[vr.vi].vmap.key.numgen.mod = run;
+		push(batch, { replace: { rule: r } });
 	}
-	return sprintf('%J', { nftables: batch });
+	return length(batch) ? sprintf('%J', { nftables: batch }) : null;
 };

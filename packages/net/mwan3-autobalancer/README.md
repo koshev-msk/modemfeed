@@ -9,7 +9,7 @@ Is ucode and shell implementation of https://github.com/AlexStarc/mwan3-autobala
 1. Reads the latency and packet loss that `mwan3track` already collects (via `ubus call mwan3 status`).
 2. Smooths the samples (EWMA) and computes a quality factor per link, **relative to that link's own baseline latency**. A single lost ping barely changes anything.
 3. Scales each member's configured uci `weight` by its quality factor and rounds the result to a small total (default 20, i.e. 5% steps).
-4. If the result differs enough from the live chain (hysteresis), rewrites the `numgen ... vmap` rule of `mwan3_policy_<name>` in **one atomic nft transaction** (`flush` + `add` in a single batch). All other rules, including last-resort, are re-added unchanged. Both `numgen inc` and `numgen random` are supported.
+4. If the result differs enough from the live chain (hysteresis), replaces the affected `numgen ... vmap` rule(s) of `mwan3_policy_<name>` **by handle** in one atomic nft transaction (`replace rule`). Other rules, including last-resort, are left untouched; if mwan3 rebuilt the chain in the meantime, the stale handle makes nft reject the whole batch. Both `numgen inc` and `numgen random` are supported.
 
 The EWMA state is saved in `/var/run/mwan3-autobalancer.state`, so it survives a service restart (but not a reboot). A link that leaves the `online` state has its EWMA reset, so a returning link is measured from a fresh baseline.
 
@@ -68,7 +68,15 @@ Model constants (baseline drift, loss threshold, smoothing) are at the top of `m
 Object `mwan3_autobalancer`:
 
 - `poke`: trigger an early pass (called from the hotplug script after mwan3 rebuilds the chain)
-- `status`: current mode, policy and last decision
+- `status`: current mode, policy, last summary, last error, `last_apply`/`apply_count` and `rules` — per-rule diagnostics with `iface`, `q`, `current`/`target`/`weight`, plus `skipped`/`missing` or `error` for rules that were left alone
+
+## Tests
+
+Pure model, chain and plan logic is covered by host `ucode` tests (no router I/O needed):
+
+```sh
+UCODE=/path/to/ucode ./tests/run.sh
+```
 
 ## ToDo
 
@@ -76,7 +84,7 @@ Object `mwan3_autobalancer`:
 
 ## Statistics collector (optional)
 
-`ab-stats.sh` appends one CSV row per run: chain weights, per-link status/latency/loss, interface byte counters, connection counts per mark, daemon RSS and CPU ticks.
+`ab-stats.sh` appends one CSV row per run: chain weights, per-link status/latency/loss, interface byte counters, connection counts per mark, daemon RSS and CPU ticks. Policy/chain, `mmx_mask` and `iface:device` pairs are taken from the mwan3 config automatically; `POLICY`, `CHAIN`, `MMX_MASK` and `PAIRS` env vars still override them. Multiple vmap rules (mixed IPv4/IPv6 policies) are written as `mod/widths` entries joined by `|`.
 
 ```sh
 (crontab -l 2>/dev/null; echo '* * * * * /usr/share/ab-stats.sh >/dev/null 2>&1') | crontab -

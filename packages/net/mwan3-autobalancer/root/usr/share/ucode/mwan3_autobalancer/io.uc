@@ -7,7 +7,6 @@ import { connect } from 'ubus';
 import * as fs from 'fs';
 import { DEFAULTS } from 'mwan3_autobalancer.model';
 
-const BATCH = '/var/run/mwan3-autobalancer.batch';
 const STATE = '/var/run/mwan3-autobalancer.state';
 
 function as_list(v) {
@@ -143,8 +142,17 @@ export function collect(cfg) {
 };
 
 export function nft_apply(batch) {
-	fs.writefile(BATCH, batch);
-	let rc = system(['nft', '-j', '-f', BATCH], 5000);
-	fs.unlink(BATCH);
+	let pid = '0', stat = fs.readfile('/proc/self/stat');
+	if (stat) {
+		let p = split(trim(stat), ' ');
+		if (length(p) && match(p[0], /^[0-9]+$/))
+			pid = p[0];
+	} else {
+		pid = sprintf('%d', time());
+	}
+	let path = `/var/run/mwan3-autobalancer.${pid}.batch`;
+	fs.writefile(path, batch);
+	let rc = system(['nft', '-j', '-f', path], 5000);
+	fs.unlink(path);
 	return rc == 0;
 };

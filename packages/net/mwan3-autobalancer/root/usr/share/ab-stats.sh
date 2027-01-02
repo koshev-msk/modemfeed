@@ -1,17 +1,45 @@
 #!/bin/sh
-# ab-stats.sh: ststistic collect for mwan3-autobalancer. One CSV-line per probe/.
-#   cron:  * * * * * /root/ab-stats.sh >/dev/null 2>&1
+# ab-stats.sh: statistics collector for mwan3-autobalancer. One CSV line per probe.
+#   cron:  * * * * * /usr/share/ab-stats.sh >/dev/null 2>&1
 #   run: sh ab-stats.sh        (one check)      sh ab-stats.sh loop   (check in INTERVAL s)
 # Result in /tmp (RAM), up to MAXLINES lines.
 
 OUT=${OUT:-/tmp/ab-stats.csv}
 INTERVAL=${INTERVAL:-60}
-MAXLINES=${MAXLINES:-8000}           #  approximately 5 days шт 60s step
+MAXLINES=${MAXLINES:-8000}           #  approximately 5 days at 60s step
 SLACK=${SLACK:-200}                  # truncate, if lines above MAXLINES + SLACK
-CHAIN=${CHAIN:-mwan3_policy_balanced}
-PAIRS=${PAIRS:-"modem1:wwan0 modem2:wwan1"}   #  mwan3 logical_iface:physical_iface
+POLICY=${POLICY:-$(uci -q get mwan3_autobalancer.main.policy 2>/dev/null)}
+POLICY=${POLICY:-balanced}
+CHAIN=${CHAIN:-mwan3_policy_$POLICY}
+MMX_MASK=${MMX_MASK:-$(uci -q get mwan3.globals.mmx_mask 2>/dev/null)}
+MMX_MASK=${MMX_MASK:-0x3f00}
 
-chain_state() {   # "mod/width:width", e..g 20/8:12; "-" if vmap not exist
+# PAIRS="logical:device ...". If not overridden, derive from the policy members.
+if [ -z "$PAIRS" ] && [ -f /lib/functions.sh ]; then
+	PAIRS=$(
+		. /lib/functions.sh 2>/dev/null
+		config_load mwan3 2>/dev/null
+		_pairs=
+		collect_pair() {
+			local m="$1" iface st dev
+			config_get iface "$m" interface
+			[ -n "$iface" ] || return 0
+			st=$(ubus call "network.interface.$iface" status 2>/dev/null)
+			dev=$(jsonfilter -s "$st" -e '@.l3_device' 2>/dev/null)
+			[ -n "$dev" ] || dev=$(jsonfilter -s "$st" -e '@.device' 2>/dev/null)
+			[ -n "$dev" ] || return 0
+			case " $_pairs " in
+				*" $iface:$dev "*) ;;
+				*) _pairs="$_pairs${_pairs:+ }$iface:$dev" ;;
+			esac
+		}
+		config_list_foreach "$POLICY" use_member collect_pair
+		echo "$_pairs"
+	)
+fi
+PAIRS=${PAIRS:-"modem1:wwan0 modem2:wwan1"}   #  fallback: mwan3 logical_iface:physical_iface
+
+chain_state() {   # "mod/width:width" per vmap rule joined by "|"; "-" if no vmap
 	nft list chain inet mwan3 "$CHAIN" 2>/dev/null | awk '
 		/vmap/ {
 			m = ""; for (i = 1; i <= NF; i++) if ($i == "mod") m = $(i + 1)
@@ -21,19 +49,36 @@ chain_state() {   # "mod/width:width", e..g 20/8:12; "-" if vmap not exist
 				if (t ~ /^[0-9]+-[0-9]+$/) { split(t, q, "-"); x = q[2] - q[1] + 1 } else x = 1
 				w = w (w == "" ? "" : ":") x
 			}
-			print m "/" w; found = 1
+			rec = rec (rec == "" ? "" : "|") m "/" w
+			found = 1
 		}
-		END { if (!found) print "-" }'
+		END { print (found ? rec : "-") }'
 }
 
-ct_marks() {      # connections per id iface (bits 8..13 tags): "2=130;3=118"
-	awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^mark=/) {
-		id = int((substr($i, 6) + 0) / 256) % 64; if (id > 0) c[id]++ } }
-	     END { o = ""; for (k = 1; k <= 63; k++) if (c[k]) o = o (o == "" ? "" : ";") k "=" c[k]; print (o == "" ? "-" : o) }' \
-		/proc/net/nf_conntrack 2>/dev/null
+ct_marks() {      # connections per interface id according to mmx_mask: "2=130;3=118"
+	_mask_dec=$((MMX_MASK + 0))
+	cat /proc/net/nf_conntrack 2>/dev/null | awk -v mask="$_mask_dec" '
+		function idof(mark,    b, bv, id) {
+			id = 0; bv = 0
+			for (b = 0; b < 32; b++) {
+				if (int(mask / (2 ^ b)) % 2 == 1) {
+					if (int(mark / (2 ^ b)) % 2 == 1) id += 2 ^ bv
+					bv++
+				}
+			}
+			return id
+		}
+		BEGIN {
+			bits = 0
+			for (b = 0; b < 32; b++) if (int(mask / (2 ^ b)) % 2 == 1) bits++
+			maxid = int(2 ^ bits) - 1
+		}
+		{ for (i = 1; i <= NF; i++) if ($i ~ /^mark=/) {
+			id = idof(substr($i, 6) + 0); if (id > 0) c[id]++ } }
+		END { o = ""; for (k = 1; k <= maxid; k++) if (c[k]) o = o (o == "" ? "" : ";") k "=" c[k]; print (o == "" ? "-" : o) }'
 }
 
-daemon_cost() {   # "RSS_КБ,tics_CPU" mwan3-autobalancer daemon
+daemon_cost() {   # "RSS_kB,cpu_ticks" mwan3-autobalancer daemon
 	pid=
 	for p in /proc/[0-9]*; do
 		case "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)" in

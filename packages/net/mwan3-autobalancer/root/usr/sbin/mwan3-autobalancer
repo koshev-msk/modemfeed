@@ -14,7 +14,8 @@ import * as io from 'mwan3_autobalancer.io';
 const cmd = ARGV[0] ?? 'run';
 let cfg = io.load_config();
 const states = {};
-let last_note = null, last_summary = null;
+let last_note = null, last_summary = null, last_info = [];
+let last_apply = null, apply_count = 0;
 
 function note(msg) {
 	if (msg != last_note) {
@@ -64,11 +65,16 @@ function tick() {
 		last_summary = r.summary;
 		warn(`${cfg.observe ? 'observe: ' : ''}decision ${r.summary}\n`);
 	}
+	last_info = r.info ?? [];
 	if (r.batch != null && !cfg.observe) {
 		if (!io.chain_unchanged(inp.chain, inp.doc))
 			note('chain changed during pass, retry next time');
 		else if (!io.nft_apply(r.batch))
 			note('nft refused batch, repeat it next time');
+		else {
+			last_apply = time();
+			apply_count++;
+		}
 	}
 	io.save_state(states);
 }
@@ -95,7 +101,11 @@ function run() {
 	let conn = connect();
 	conn.publish('mwan3_autobalancer', {
 		poke:   { call: req => { timer.set(3000); return 0; }, args: {} },
-		status: { call: req => ({ observe: cfg.observe, policy: cfg.policy, summary: last_summary }), args: {} }
+		status: { call: req => ({
+			observe: cfg.observe, policy: cfg.policy, interval: cfg.interval,
+			total: cfg.total, hyst: cfg.hyst, summary: last_summary,
+			error: last_note, last_apply, apply_count, rules: last_info
+		}), args: {} }
 	});
 
 	const reload = () => {
@@ -103,6 +113,7 @@ function run() {
 		cfg = io.load_config();
 		last_note = null;
 		last_summary = null;
+		last_info = [];
 		warn(`reload: policy ${cfg.policy}, ${cfg.observe ? 'observe (not changed)' : 'work mode'}, step ${cfg.interval} s\n`);
 		if (!old.observe && (cfg.observe || old.policy != cfg.policy))
 			do_restore(old);
