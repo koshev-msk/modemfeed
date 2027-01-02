@@ -199,9 +199,9 @@ return view.extend({
 				E('button', {
 					'class': 'btn cbi-button-negative',
 					'click': function() {
-						return callReleasePci(section).catch(function(err) {
-							ui.addNotification(null, E('p',
-								_('Warning: could not rebind device to its original driver: ') + err.message), 'warning');
+						return callReleasePci(section).then(function(res) {
+							if (!res || !res.success)
+								throw new Error((res && res.error) || _('Failed to release PCI device'));
 						}).then(function() {
 							uci.remove('qemu-vms', section);
 							self.cleanupVmReferences('pci_passthrough', section);
@@ -211,7 +211,8 @@ return view.extend({
 							ui.addNotification(null, E('p', _('Passthrough removed for %s.').format(addr)), 'info');
 							self.updateView();
 						}).catch(function(err) {
-							ui.addNotification(null, E('p', _('Error saving: ') + err.message), 'error');
+							ui.addNotification(null, E('p',
+								_('Error removing PCI passthrough: ') + (err.message || err)), 'error');
 						});
 					}
 				}, _('Remove'))
@@ -315,9 +316,9 @@ return view.extend({
 				E('button', {
 					'class': 'btn cbi-button-negative',
 					'click': function() {
-						return callReleaseUsb(section).catch(function(err) {
-							ui.addNotification(null, E('p',
-								_('Warning: could not rebind device to its original driver: ') + err.message), 'warning');
+						return callReleaseUsb(section).then(function(res) {
+							if (!res || !res.success)
+								throw new Error((res && res.error) || _('Failed to release USB device'));
 						}).then(function() {
 							uci.remove('qemu-vms', section);
 							self.cleanupVmReferences('usb_passthrough', section);
@@ -327,7 +328,8 @@ return view.extend({
 							ui.addNotification(null, E('p', _('Passthrough removed.')), 'info');
 							self.updateView();
 						}).catch(function(err) {
-							ui.addNotification(null, E('p', _('Error saving: ') + err.message), 'error');
+							ui.addNotification(null, E('p',
+								_('Error removing USB passthrough: ') + (err.message || err)), 'error');
 						});
 					}
 				}, _('Remove'))

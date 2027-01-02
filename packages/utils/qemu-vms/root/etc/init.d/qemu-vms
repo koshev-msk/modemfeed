@@ -146,25 +146,52 @@ _unbind_usb_host() {
 	config_get product_id "$usbcfg" product_id
 	logger -t qemu-vms "DEBUG unbind: usbcfg=$usbcfg vendor=$vendor_id product=$product_id"
 	[ -n "$vendor_id" ] && [ -n "$product_id" ] || return 0
+
+	mkdir -p "$STATUS_DIR"
+
 	for dev in /sys/bus/usb/devices/*; do
 		if [ -f "$dev/idVendor" ] && [ -f "$dev/idProduct" ]; then
-			local v=$(cat "$dev/idVendor") p=$(cat "$dev/idProduct")
+			local v p
+			v="$(cat "$dev/idVendor")"
+			p="$(cat "$dev/idProduct")"
 			if [ "$v" = "$vendor_id" ] && [ "$p" = "$product_id" ]; then
-				local devname=$(basename "$dev")
+				local devname driver_path driver orig_file
+				local ifname iface_driver_path iface_driver iface_orig
+				devname="$(basename "$dev")"
+
+				# Record all original drivers before unbinding anything:
+				# unbinding the USB device may detach its interfaces too.
 				if [ -L "$dev/driver" ]; then
-					local driver_path=$(readlink -f "$dev/driver")
+					driver_path="$(readlink -f "$dev/driver")"
+					driver="$(basename "$driver_path")"
+					orig_file="$STATUS_DIR/usb-orig-driver-$devname"
+					[ -f "$orig_file" ] || echo "$driver" > "$orig_file"
+				fi
+				for iface in /sys/bus/usb/devices/"$devname":*; do
+					[ -e "$iface" ] || continue
+					if [ -L "$iface/driver" ]; then
+						ifname="$(basename "$iface")"
+						iface_driver_path="$(readlink -f "$iface/driver")"
+						iface_driver="$(basename "$iface_driver_path")"
+						iface_orig="$STATUS_DIR/usb-orig-driver-$ifname"
+						[ -f "$iface_orig" ] || echo "$iface_driver" > "$iface_orig"
+					fi
+				done
+
+				if [ -L "$dev/driver" ]; then
 					echo -n "$devname" > "$driver_path/unbind" 2>/dev/null
-					host_log "$cfg" "USB: unbound $devname from $(basename "$driver_path")"
+					host_log "$cfg" "USB: unbound $devname from $driver"
 				fi
 				# interfaces are SIBLINGS of $dev, not children -
 				# glob at the /sys/bus/usb/devices/ level, matching "$devname:*"
 				for iface in /sys/bus/usb/devices/"$devname":*; do
 					[ -e "$iface" ] || continue
 					if [ -L "$iface/driver" ]; then
-						local ifname=$(basename "$iface")
-						local idriver_path=$(readlink -f "$iface/driver")
-						echo -n "$ifname" > "$idriver_path/unbind" 2>/dev/null
-						host_log "$cfg" "USB: unbound $ifname from $(basename "$idriver_path")"
+						ifname="$(basename "$iface")"
+						iface_driver_path="$(readlink -f "$iface/driver")"
+						iface_driver="$(basename "$iface_driver_path")"
+						echo -n "$ifname" > "$iface_driver_path/unbind" 2>/dev/null
+						host_log "$cfg" "USB: unbound $ifname from $iface_driver"
 					fi
 				done
 			fi
@@ -187,17 +214,22 @@ _release_usb_node() {
 		if [ -L "/sys/bus/usb/devices/$node/driver" ] && \
 		   [ "$(basename "$(readlink -f "/sys/bus/usb/devices/$node/driver")")" = "$orig_driver" ]; then
 			logger -t qemu-vms "release_usb: restored $node to $orig_driver"
+			rm -f "$orig_file"
+			return 0
 		else
-			logger -t qemu-vms "WARNING: release_usb: failed to rebind $node to $orig_driver"
+			logger -t qemu-vms "WARNING: release_usb: failed to rebind $node to $orig_driver, keeping $orig_file for retry"
+			return 1
 		fi
 	fi
-	rm -f "$orig_file"
+	logger -t qemu-vms "WARNING: release_usb: driver '$orig_driver' unavailable for $node, keeping $orig_file"
+	return 1
 }
 
 release_usb() {
 	# Usage: release_usb <vendor_id> <product_id>
 	local vendor_id="$1"
 	local product_id="$2"
+	local failed=0
 
 	[ -n "$vendor_id" ] && [ -n "$product_id" ] || {
 		logger -t qemu-vms "release_usb: vendor_id/product_id required"
@@ -210,13 +242,14 @@ release_usb() {
 		[ "$v" = "$vendor_id" ] && [ "$p" = "$product_id" ] || continue
 
 		local devname=$(basename "$dev")
-		_release_usb_node "$devname"
+		_release_usb_node "$devname" || failed=1
 
 		for iface in /sys/bus/usb/devices/"$devname":*; do
 			[ -e "$iface" ] || continue
-			_release_usb_node "$(basename "$iface")"
+			_release_usb_node "$(basename "$iface")" || failed=1
 		done
 	done
+	return $failed
 }
 
 release_usb_passthrough() {
@@ -309,6 +342,7 @@ start_vm() {
 	fi
 
 	host_log "$cfg" "=== start_vm: attempting to start ==="
+	mkdir -p "$STATUS_DIR"
 
 	warn_if_anonymous "$cfg"
 
@@ -393,6 +427,7 @@ start_vm() {
 release_pci() {
 	# Usage: release_pci <pci_id, e.g. 04:00.0>
 	local pci_id="$1"
+	local failed=0
 	[ -n "$pci_id" ] || {
 		logger -t qemu-vms "release_pci: pci_id required"
 		return 1
@@ -408,35 +443,51 @@ release_pci() {
 	fi
 
 	for dev in /sys/kernel/iommu_groups/$iommu_group/devices/*; do
+		[ -e "$dev" ] || continue
 		local dev_name="$(basename "$dev")"
 		local current_driver="$(basename "$(readlink -f "$dev/driver" 2>/dev/null)" 2>/dev/null)"
+		local orig_file="$STATUS_DIR/pci-orig-driver-$dev_name"
+		local orig_driver=""
 
 		if [ "$current_driver" != "vfio-pci" ]; then
-			logger -t qemu-vms "release_pci: $dev_name is not bound to vfio-pci (currently '$current_driver'), skipping"
-			continue
+			if [ -f "$orig_file" ]; then
+				orig_driver="$(cat "$orig_file")"
+				if [ -n "$orig_driver" ] && [ "$current_driver" = "$orig_driver" ]; then
+					rm -f "$orig_file"
+					continue
+				fi
+				# Device was unbound or bound elsewhere after a previous
+				# failed attempt; try to restore the recorded driver.
+			else
+				logger -t qemu-vms "release_pci: $dev_name is not bound to vfio-pci (currently '$current_driver'), skipping"
+				continue
+			fi
+		else
+			if [ ! -f "$orig_file" ]; then
+				logger -t qemu-vms "release_pci: no recorded original driver for $dev_name, leaving on vfio-pci"
+				failed=1
+				continue
+			fi
+			echo -n "" > "$dev/driver_override" 2>/dev/null
+			echo -n "$dev_name" > "$dev/driver/unbind" 2>/dev/null
+			orig_driver="$(cat "$orig_file")"
 		fi
 
-		echo -n "" > "$dev/driver_override" 2>/dev/null
-		echo -n "$dev_name" > "$dev/driver/unbind" 2>/dev/null
-
-		local orig_file="$STATUS_DIR/pci-orig-driver-$dev_name"
-		if [ -f "$orig_file" ]; then
-			local orig_driver
-			orig_driver="$(cat "$orig_file")"
-			if [ -n "$orig_driver" ] && [ -e "/sys/bus/pci/drivers/$orig_driver" ]; then
-				echo -n "$dev_name" > "/sys/bus/pci/drivers/$orig_driver/bind" 2>/dev/null
-				if [ -e "$dev/driver" ] && [ "$(basename "$(readlink -f "$dev/driver")")" = "$orig_driver" ]; then
-					logger -t qemu-vms "release_pci: restored $dev_name to $orig_driver"
-				else
-					logger -t qemu-vms "WARNING: release_pci: failed to rebind $dev_name to $orig_driver"
-					logger -t qemu-vms "WARNING: release_pci: will need reoot host to bind original driver $$orig_driver"
-					fi
+		if [ -n "$orig_driver" ] && [ -e "/sys/bus/pci/drivers/$orig_driver" ]; then
+			echo -n "$dev_name" > "/sys/bus/pci/drivers/$orig_driver/bind" 2>/dev/null
+			if [ -e "$dev/driver" ] && [ "$(basename "$(readlink -f "$dev/driver")")" = "$orig_driver" ]; then
+				logger -t qemu-vms "release_pci: restored $dev_name to $orig_driver"
+				rm -f "$orig_file"
+			else
+				logger -t qemu-vms "WARNING: release_pci: failed to rebind $dev_name to $orig_driver, keeping $orig_file for retry"
+				failed=1
 			fi
-			rm -f "$orig_file"
 		else
-			logger -t qemu-vms "release_pci: no recorded original driver for $dev_name, left unbound"
+			logger -t qemu-vms "WARNING: release_pci: driver '$orig_driver' unavailable for $dev_name, keeping $orig_file"
+			failed=1
 		fi
 	done
+	return $failed
 }
 
 release_pci_passthrough() {

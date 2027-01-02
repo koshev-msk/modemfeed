@@ -10,7 +10,7 @@ Simple manager qemu virtual machines
 
 All setting stored in `/etc/config/qemu-vms`
 #
-#### `config vm` — virtual machine instanse
+#### `config vm` — virtual machine instance
 |Option	| Type | Desc |	Default|
 |-------|------|------|--------|
 |`enabled`| boolean | Enable start | `0` |
@@ -19,14 +19,14 @@ All setting stored in `/etc/config/qemu-vms`
 |`memory`| integer | RAM Size in MB	| `128` |
 |`smp`|	integer|	vCPU's|	`1`|
 |`cpu`*|	string| CPU model |host|
-|`machine`* |	string|	Chipset machine type|	q35
-|`disk_bus`|	string|	Disk Bus |virtio
-|`display_type`|	string|	Console type |serial
-|`vnc_port`|	integer	|VNC-port if `display_type=vnc` |	–
+|`machine`* |	string|	Chipset machine type|	q35|
+|`disk_bus`|	string|	Disk Bus |virtio|
+|`display_type`|	string|	Console type |serial|
+|`vnc_port`|	integer	|VNC-port if `display_type=vnc` |	–|
 |`pci_passthrough`|	list|	list pci devices passthrough|	–|
 |`usb_passthrough`|	list|	list usb devices passthrough|	–|
 |`network`|	list|	attached virtual network adapters | - |
-|`custom_arg`|	list|	Addional QEMU cmd args |	–|
+|`custom_arg`|	list|	Additional QEMU argv fragments (each entry is split by spaces, no shell evaluation) |	–|
 
 ##### Example
 ```uci
@@ -51,18 +51,18 @@ config vm 'router'
 |`mac`|string|adapter mac-address| - |
 |`bridge`|string|assign to bridge name|-|
 |`ifname`**|string|iface name in host|-|
-|`driver`|string|guest network adapter driver |vfio-net-pci
+|`driver`|string|guest network adapter driver |`virtio-net-pci`|
 
 ##### Example
 ```uci
 config network 'example_lan'
-	option iface 'tap0'
+	option ifname 'tap0'
 	option bridge 'br-vm'
 	option driver 'pcnet'
 ```
 #
 
-#### `config pci_passthrough` — Passthrough PCI devices
+#### `config pci-passthrough` — Passthrough PCI devices
 |Option	| Type | Desc |
 |----------|-------|-------|
 |`pci_id`**|string|device BDF-addres| 
@@ -77,7 +77,7 @@ config pci-passthrough 'pci_example'
  ```
 #
 
- #### `config usb_passthrough` — Passthrough USB devices
+#### `config usb-passthrough` — Passthrough USB devices
 
 |Option	| Type | Desc |
 |----------|-------|-------|
@@ -87,7 +87,7 @@ config pci-passthrough 'pci_example'
 ##### Example
 
 ```uci
-config usb_passthrough 'usb_example'
+config usb-passthrough 'usb_example'
     option vendor_id '0bda'
     option product_id 'c811'
  ```

@@ -267,20 +267,44 @@ return view.extend({
 	},
 
 	handleStart: function(name, ev) {
-		return callStart(name).then(function() {
+		return callStart(name).then(function(res) {
+			if (!res || !res.success) {
+				ui.addNotification(null, E('p',
+					_('Failed to start %s: %s').format(name, (res && res.error) || _('unknown error'))), 'error');
+				return;
+			}
 			ui.addNotification(null, E('p', _('Starting %s\u2026').format(name)), 'info');
+		}).catch(function(err) {
+			ui.addNotification(null, E('p',
+				_('Failed to start %s: %s').format(name, err.message || err)), 'error');
 		});
 	},
 
 	handleStop: function(name, ev) {
-		return callStop(name).then(function() {
+		return callStop(name).then(function(res) {
+			if (!res || !res.success) {
+				ui.addNotification(null, E('p',
+					_('Failed to stop %s: %s').format(name, (res && res.error) || _('unknown error'))), 'error');
+				return;
+			}
 			ui.addNotification(null, E('p', _('Stopping %s\u2026').format(name)), 'info');
+		}).catch(function(err) {
+			ui.addNotification(null, E('p',
+				_('Failed to stop %s: %s').format(name, err.message || err)), 'error');
 		});
 	},
 
 	handleRestart: function(name, ev) {
-		return callRestart(name).then(function() {
+		return callRestart(name).then(function(res) {
+			if (!res || !res.success) {
+				ui.addNotification(null, E('p',
+					_('Failed to restart %s: %s').format(name, (res && res.error) || _('unknown error'))), 'error');
+				return;
+			}
 			ui.addNotification(null, E('p', _('Restarting %s\u2026').format(name)), 'info');
+		}).catch(function(err) {
+			ui.addNotification(null, E('p',
+				_('Failed to restart %s: %s').format(name, err.message || err)), 'error');
 		});
 	},
 
@@ -367,10 +391,18 @@ return view.extend({
 				E('button', {
 					'class': 'btn cbi-button-negative',
 					'click': function() {
-						return callDeleteVm(name).then(function() {
+						return callDeleteVm(name).then(function(res) {
+							if (!res || !res.success) {
+								ui.addNotification(null, E('p',
+									_('Failed to delete %s: %s').format(name, (res && res.error) || _('unknown error'))), 'error');
+								return;
+							}
 							ui.hideModal();
 							ui.addNotification(null, E('p', _('Deleted %s').format(name)), 'info');
 							window.location.reload();
+						}).catch(function(err) {
+							ui.addNotification(null, E('p',
+								_('Failed to delete %s: %s').format(name, err.message || err)), 'error');
 						});
 					}
 				}, _('Delete'))
@@ -653,4 +685,3 @@ return view.extend({
 		}
 	}
 );
-

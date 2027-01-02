@@ -47,6 +47,7 @@ stop_vm_instance() {
 	# procd itself to delete the instance is the correct way to stop a
 	# single VM without triggering respawn.
 	ubus call service delete "{\"name\":\"qemu-vms\",\"instance\":\"qemu-$vm\"}" >/dev/null 2>&1
+	return $?
 }
 
 host_ram_kb() {
@@ -300,6 +301,32 @@ vm_status_one() {
 	json_close_object
 }
 
+json_action_result() {
+	local rc="$1" err="$2"
+
+	json_init
+	if [ "$rc" -eq 0 ]; then
+		json_add_boolean "success" 1
+	else
+		json_add_boolean "success" 0
+		json_add_string "error" "${err:-action failed (rc=$rc)}"
+	fi
+	json_dump
+}
+
+run_init_action() {
+	local action="$1" arg="$2" out rc
+
+	if [ -n "$arg" ]; then
+		out="$(/etc/init.d/qemu-vms "$action" "$arg" 2>&1)"
+	else
+		out="$(/etc/init.d/qemu-vms "$action" 2>&1)"
+	fi
+	rc=$?
+
+	json_action_result "$rc" "$out"
+}
+
 case "$1" in
 	list)
 		echo '{
@@ -340,26 +367,24 @@ case "$1" in
 				json_dump
 				;;
 			start)
-				/etc/init.d/qemu-vms start "$vm_name" >/dev/null 2>&1
-				json_init
-				json_add_boolean "success" 1
-				json_dump
+				run_init_action start "$vm_name"
 				;;
 			stop)
 				console_close "$vm_name" >/dev/null
-				stop_vm_instance "$vm_name"
-				json_init
-				json_add_boolean "success" 1
-				json_dump
+				if stop_vm_instance "$vm_name"; then
+					json_action_result 0 ""
+				else
+					json_action_result 1 "Failed to stop VM '$vm_name'"
+				fi
 				;;
 			restart)
 				console_close "$vm_name" >/dev/null
-				stop_vm_instance "$vm_name"
-				sleep 1
-				/etc/init.d/qemu-vms start "$vm_name" >/dev/null 2>&1
-				json_init
-				json_add_boolean "success" 1
-				json_dump
+				if ! stop_vm_instance "$vm_name"; then
+					json_action_result 1 "Failed to stop VM '$vm_name'"
+				else
+					sleep 1
+					run_init_action start "$vm_name"
+				fi
 				;;
 			readlog)
 				readlog "$vm_name" "$lines"
@@ -407,25 +432,24 @@ case "$1" in
 				json_dump
 				;;
 			release_pci)
-				/etc/init.d/qemu-vms release_pci_passthrough "$section_name" >/dev/null 2>&1
-				json_init
-				json_add_boolean "success" 1
-				json_dump
+				run_init_action release_pci_passthrough "$section_name"
 				;;
 			release_usb)
-				/etc/init.d/qemu-vms release_usb_passthrough "$section_name" >/dev/null 2>&1
-				json_init
-				json_add_boolean "success" 1
-				json_dump
+				run_init_action release_usb_passthrough "$section_name"
 				;;
 			delete_vm)
-				stop_vm_instance "$vm_name"
+				if get_pid "$vm_name" >/dev/null 2>&1; then
+					if ! stop_vm_instance "$vm_name"; then
+						json_action_result 1 "Failed to stop VM '$vm_name'"
+						exit 0
+					fi
+				fi
 				console_close "$vm_name" >/dev/null
-				uci -q delete qemu-vms."$vm_name"
-				uci commit qemu-vms
-				json_init
-				json_add_boolean "success" 1
-				json_dump
+				if uci -q delete "qemu-vms.$vm_name" && uci commit qemu-vms; then
+					json_action_result 0 ""
+				else
+					json_action_result 1 "Failed to delete VM configuration"
+				fi
 				;;
 		esac
 		;;
